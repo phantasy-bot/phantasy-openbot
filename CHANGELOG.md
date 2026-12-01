@@ -41,6 +41,13 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
   Desktop signed in before `openbot` holds the list of scopes there were then, and a refresh can't
   widen it, so each new scope refused it. Now it reaches every scope, new ones included. A token of
   any other app is allowed exactly the scopes it was granted.
+- **Cheaper reads for apps that poll.** All additive; leaving the new inputs out does what it did.
+  `listTasks` takes `status` (repeatable), so a screen of what waits on the person reads only those
+  tasks. `listRoutines` and `listCheckInItems` take `botId`. `getRoutine` reads one routine by its
+  id. `listConversationMessages` takes `after`, a message id, and answers only what was said after
+  it. A goal says whether one of its runs is `running`. `getComputerScreenshot` takes `format`
+  (`png`, `jpeg`, `webp`), `quality` and `maxWidth`, and `getComputerScreenshotImage` answers the
+  same frame as the picture's own bytes, a JPEG by default, without base64.
 
 **Smaller addresses.**
 
