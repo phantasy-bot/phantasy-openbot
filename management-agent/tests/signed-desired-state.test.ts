@@ -4,11 +4,10 @@
  * nothing it installs, and a release older than the accepted one is refused.
  *
  * The agent heartbeats over real mutual TLS to the fake management service, which signs the desired
- * state as the service does. kubectl is scripted (the commands are answered as the API server would,
- * with the agent's ConfigMaps and the product's Flux objects kept in memory), and no real cluster is
- * reachable from here. A pin is the agent pointing Flux's OCIRepository at a chart digest: that is the
- * agent applying a release. The scripted HelmRelease then reports the install failed, so the agent's
- * operation ends at once.
+ * state as the service does. The Kubernetes API is fake-kube-api.ts, holding the agent's ConfigMaps
+ * and the product's Flux objects, and no real cluster is reachable from here. A pin is the agent
+ * pointing Flux's OCIRepository at a chart digest: that is the agent applying a release. The fake
+ * HelmRelease then reports the install failed, so the agent's operation ends at once.
  */
 import {
   afterAll,
@@ -29,8 +28,9 @@ import {
 import { ManagementAgent, olderRelease } from "../src/agent";
 import { ManagementClient } from "../src/client";
 import { AgentConfig, type ReadyAgent } from "../src/config";
-import { CommandFailed, Kube } from "../src/kube";
+import { Kube, OCI_REPOSITORY as OCI } from "../src/kube";
 import { internalReleaseUrl } from "../src/status";
+import { FakeKubeApi } from "./fake-kube-api";
 import {
   FakeManagementService,
   makePki,
@@ -40,18 +40,13 @@ import {
 const TIMEOUT_MS = 60_000;
 const installId = "9c4e1f7a-2b3d-4e5f-8a6b-1c2d3e4f5a6b";
 const otherInstall = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
-const OCI = "ocirepositories.source.toolkit.fluxcd.io";
-const HELM = "helmreleases.helm.toolkit.fluxcd.io";
 
 let pki: TestPki;
 let fleet: FakeManagementService;
 let url = "";
 let internalStatus: Mock<typeof fetch>;
-const kubeconfig = process.env.KUBECONFIG;
 
 beforeAll(async () => {
-  // Nothing here may reach a real cluster: the promotion steps run kubectl themselves.
-  process.env.KUBECONFIG = "/nonexistent/openbot-agent-test-kubeconfig";
   pki = makePki(installId, ["127.0.0.1"]);
   fleet = new FakeManagementService(pki, installId);
   url = `https://127.0.0.1:${await fleet.start()}`;
@@ -71,8 +66,6 @@ afterAll(() => {
   internalStatus.mockRestore();
   fleet.stop();
   rmSync(pki.directory, { recursive: true, force: true });
-  if (kubeconfig === undefined) delete process.env.KUBECONFIG;
-  else process.env.KUBECONFIG = kubeconfig;
 });
 beforeEach(() => {
   fleet.desired = null;
@@ -130,121 +123,72 @@ interface FluxObject {
   status?: Record<string, unknown>;
 }
 
-function merge(
-  target: Record<string, unknown>,
-  patch: Record<string, unknown>,
-) {
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === null) delete target[key];
-    else if (
-      typeof value === "object" &&
-      !Array.isArray(value) &&
-      typeof target[key] === "object" &&
-      target[key] !== null
-    )
-      merge(
-        target[key] as Record<string, unknown>,
-        value as Record<string, unknown>,
-      );
-    else target[key] = value;
-  }
-}
+const apis: FakeKubeApi[] = [];
+afterAll(() => {
+  for (const api of apis) api.stop();
+});
 
-/** kubectl as the API server answers it, with the ConfigMaps and the two Flux objects in memory. */
-function scriptedCluster(initial: Data | null = null) {
-  const configMaps = new Map<string, Data>();
-  if (initial) configMaps.set("openbot-agent-state", { ...initial });
-  const flux = new Map<string, FluxObject>();
-  const pins: string[] = [];
-  const notFound = (command: readonly string[], what: string) =>
-    new CommandFailed(
-      [...command],
-      1,
-      `Error from server (NotFound): ${what} not found`,
-    );
-  const exec = async (
-    command: readonly string[],
-    options: { input?: string } = {},
-  ) => {
-    const args = command.slice(1).filter((arg, index, all) => {
-      // Drop "--namespace <ns>" so the verbs line up.
-      if (arg === "--namespace") return false;
-      return all[index - 1] !== "--namespace";
+/** A Kubernetes API (fake-kube-api.ts) holding the agent's ConfigMaps and the two Flux objects. */
+async function scriptedCluster(initial: Data | null = null) {
+  const api = new FakeKubeApi(pki);
+  apis.push(api);
+  await api.start();
+  if (initial)
+    api.put({
+      apiVersion: "v1",
+      kind: "ConfigMap",
+      metadata: { name: "openbot-agent-state", namespace: "openbot-system" },
+      data: { ...initial },
     });
-    const [verb, resource, name] = args;
-    if (verb === "apply") {
-      const object = JSON.parse(options.input ?? "{}");
-      if (object.kind === "ConfigMap")
-        configMaps.set(object.metadata.name, { ...object.data });
-      return "";
-    }
-    if (verb === "create") {
-      const object = JSON.parse(options.input ?? "{}");
-      const key = object.kind === "OCIRepository" ? OCI : HELM;
-      flux.set(key, {
-        ...object,
-        metadata: { ...object.metadata, generation: 1 },
-      });
-      return `${object.kind}/${object.metadata.name}`;
-    }
-    if (verb === "get" && resource === "configmap" && name) {
-      const data = configMaps.get(name);
-      if (!data) throw notFound(command, `configmaps "${name}"`);
-      return JSON.stringify({ data });
-    }
-    if (verb === "get" && (resource === OCI || resource === HELM)) {
-      const object = flux.get(resource);
-      if (!object) throw notFound(command, resource);
-      return JSON.stringify(object);
-    }
-    if (verb === "patch" && resource && name) {
-      const patch = JSON.parse(args[args.indexOf("--patch") + 1] ?? "{}");
-      if (resource === "configmap") {
-        const data = configMaps.get(name);
-        if (!data) throw notFound(command, `configmaps "${name}"`);
-        merge(data, patch.data ?? {});
-        return "";
-      }
-      const object = flux.get(resource);
-      if (!object) throw notFound(command, resource);
-      merge(object as unknown as Record<string, unknown>, patch);
-      if (resource === OCI && patch.spec?.ref?.digest)
-        pins.push(patch.spec.ref.digest);
-      return "";
-    }
-    if (verb === "annotate") {
-      const target = args[2];
-      const object = target ? flux.get(target) : undefined;
-      const token = args
-        .find((arg) => arg.startsWith("reconcile.fluxcd.io/requestedAt="))
-        ?.split("=")[1];
-      if (object && target === HELM && token)
-        // helm-controller acted on the request, and the install failed: no cluster here runs it.
-        object.status = {
-          observedGeneration: object.metadata.generation,
-          lastHandledReconcileAt: token,
-          lastAttemptedRevisionDigest: flux.get(OCI)?.spec.ref?.digest,
-          conditions: [
-            {
-              type: "Ready",
-              status: "False",
-              reason: "InstallFailed",
-              message: "no workloads run on this scripted cluster",
-            },
-          ],
-        };
-      return "";
-    }
-    if (verb === "get") return JSON.stringify({ items: [] });
-    return "{}";
+  const pins: string[] = [];
+  // Every chart digest the agent points the product's source at.
+  api.intercept = (request) => {
+    const digest = (request.body as FluxObject | undefined)?.spec?.ref?.digest;
+    if (
+      request.verb === "patch" &&
+      request.kind === "OCIRepository" &&
+      request.name === "openbot" &&
+      digest
+    )
+      pins.push(digest);
+    return undefined;
   };
+  // helm-controller acts on a request, and the install fails: no cluster here runs it.
+  api.onWrite = (object) => {
+    const token =
+      object.metadata.annotations?.["reconcile.fluxcd.io/requestedAt"];
+    if (
+      object.kind !== "HelmRelease" ||
+      !token ||
+      object.status?.lastHandledReconcileAt === token
+    )
+      return;
+    object.status = {
+      observedGeneration: object.metadata.generation,
+      lastHandledReconcileAt: token,
+      lastAttemptedRevisionDigest: api.object(
+        "OCIRepository",
+        "openbot-system",
+        "openbot",
+      )?.spec.ref?.digest,
+      conditions: [
+        {
+          type: "Ready",
+          status: "False",
+          reason: "InstallFailed",
+          message: "no workloads run on this fake cluster",
+        },
+      ],
+    };
+  };
+  const configMap = (name: string) =>
+    api.object("ConfigMap", "openbot-system", name)?.data as Data | undefined;
   return {
-    kube: new Kube(exec),
-    configMaps,
+    kube: new Kube(api.kubeConfig()),
+    configMaps: { get: configMap },
     /** Every chart digest the agent pinned Flux to, in order. */
     pins,
-    pinnedImage: () =>
-      configMaps.get("openbot-agent-pins")?.["values.yaml"] ?? "",
+    pinnedImage: () => configMap("openbot-agent-pins")?.["values.yaml"] ?? "",
   };
 }
 
@@ -282,7 +226,7 @@ async function release(
   };
 }
 
-function managed(cluster: ReturnType<typeof scriptedCluster>) {
+function managed(cluster: Awaited<ReturnType<typeof scriptedCluster>>) {
   const logs: { message: string; fields?: Record<string, unknown> }[] = [];
   const ready = agent();
   const management = new ManagementAgent(
@@ -310,7 +254,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "a properly signed upgrade is applied: Flux is pinned to the signed chart, with the signed image",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       const { management } = managed(cluster);
       fleet.desired = await release("v1.2.0", { image: "1", chart: "a" });
       // Only the signed form names it: the reply's unsigned field says nothing.
@@ -325,7 +269,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "a tampered reply naming another version or image is refused, and nothing is pinned",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       const { management, logs } = managed(cluster);
       fleet.desired = await release("v1.2.0", { image: "1", chart: "a" });
       const forged = await release("v6.6.6", { image: "6", chart: "6" });
@@ -355,7 +299,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "an unsigned desired state is refused: the reply's own fields install nothing",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       const { management } = managed(cluster);
       fleet.desired = await release("v1.2.0", { image: "1", chart: "a" });
       fleet.signedDesired = null;
@@ -371,7 +315,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "an expired desired state is refused",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       const { management } = managed(cluster);
       fleet.desired = await release("v1.2.0", { image: "1", chart: "a" });
       fleet.signedDesired = await fleet.signDesired({
@@ -390,7 +334,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "a replayed desired state is refused, also after the agent restarts",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       // Signed earlier, naming a release: what someone in the path kept to send again later.
       fleet.desired = await release("v1.2.0", { image: "1", chart: "a" });
       const kept = await fleet.signDesired();
@@ -424,7 +368,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "the same signed desired state sent again is the one already accepted, not a replay",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       const { management } = managed(cluster);
       fleet.signedDesired = await fleet.signDesired();
       await management.tick();
@@ -437,7 +381,7 @@ describe("the desired state the agent acts on", () => {
   test(
     "one signed for another install is refused",
     async () => {
-      const cluster = scriptedCluster();
+      const cluster = await scriptedCluster();
       const { management } = managed(cluster);
       fleet.desired = await release("v1.2.0", { image: "1", chart: "a" });
       fleet.signedDesired = await fleet.signDesired({
@@ -461,7 +405,7 @@ describe("downgrades", () => {
       image: "2",
       chart: "b",
     });
-    const cluster = scriptedCluster({
+    const cluster = await scriptedCluster({
       "state.json": JSON.stringify({
         accepted: {
           version: accepted.version,
