@@ -92,7 +92,11 @@ export function servedHeaders(pathname: string): HeadersInit | undefined {
 
 /** Whether this is a call for the server rather than the app. */
 export function isApiCall(pathname: string): boolean {
-  return pathname === "/api" || pathname.startsWith("/api/");
+  return (
+    pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/.well-known/")
+  );
 }
 
 /**

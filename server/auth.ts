@@ -55,7 +55,7 @@ export async function resolveRequestUser(
   return null;
 }
 
-export async function issueSessionCookie(userId: string): Promise<string> {
+export async function issueSessionToken(userId: string): Promise<string> {
   const rawToken = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
   await store.createSession({
@@ -63,6 +63,11 @@ export async function issueSessionCookie(userId: string): Promise<string> {
     userId,
     expiresAt,
   });
+  return rawToken;
+}
+
+export async function issueSessionCookie(userId: string): Promise<string> {
+  const rawToken = await issueSessionToken(userId);
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   return `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${secure}`;
 }

@@ -20,7 +20,7 @@ bun run server:oss &
 PIDS+=($!)
 
 echo "Starting Phantasy web app (:3010)..."
-bun run --filter app serve &
+bun run dev &
 PIDS+=($!)
 
 echo "Waiting for :3001 and :3010..."

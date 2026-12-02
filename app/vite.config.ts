@@ -169,6 +169,9 @@ const serving = {
        */
       ws: true,
     },
+    "/.well-known": {
+      target: `http://localhost:${apiPort.port}`,
+    },
   },
 };
 

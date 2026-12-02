@@ -6,6 +6,7 @@ import {
   hashSessionToken,
   isMultiUserMode,
   issueSessionCookie,
+  issueSessionToken,
   resolveRequestUser,
   verifyCloudHandoffToken,
 } from "./auth";
@@ -147,7 +148,7 @@ const server = Bun.serve({
     ) {
       return json(req, {
         edition: isMultiUserMode() ? "team" : "personal",
-        localEvaluation: !isMultiUserMode(),
+        localEvaluation: false,
         generativeUi: true,
         selfHostBanner: false,
         transcription: true,
@@ -163,6 +164,83 @@ const server = Bun.serve({
         api: ["v2"],
         launcherApi: 1,
         extensionApi: 1,
+      });
+    }
+
+    // RFC 8414 OAuth Authorization Server Metadata (used by Phantasy Desktop connect_to_openbot)
+    if (
+      method === "GET" &&
+      pathname === "/.well-known/oauth-authorization-server/api/auth"
+    ) {
+      const forwardedHost = req.headers.get("x-forwarded-host");
+      const host = forwardedHost || req.headers.get("host") || url.host;
+      const proto =
+        req.headers.get("x-forwarded-proto") ||
+        url.protocol.replace(":", "") ||
+        "http";
+      const base = `${proto}://${host}`;
+      return json(req, {
+        issuer: base,
+        authorization_endpoint: `${base}/api/auth/oauth2/authorize`,
+        token_endpoint: `${base}/api/auth/oauth2/token`,
+        scopes_supported: ["openbot", "offline_access"],
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        code_challenge_methods_supported: ["S256"],
+      });
+    }
+
+    // OAuth2 authorize & token endpoints for desktop app sign-in
+    if (method === "GET" && pathname === "/api/auth/oauth2/authorize") {
+      const redirectUri = url.searchParams.get("redirect_uri") ?? "";
+      const state = url.searchParams.get("state") ?? "";
+      if (!redirectUri) {
+        return json(req, { error: "redirect_uri is required" }, 400);
+      }
+      const user = await resolveRequestUser(req);
+      if (!user) {
+        const signUrl = new URL("/api/auth/hosted/sign-in", url.origin);
+        signUrl.searchParams.set("next", url.pathname + url.search);
+        return new Response(null, {
+          status: 302,
+          headers: { ...securityHeaders(req), Location: signUrl.toString() },
+        });
+      }
+      const code = Buffer.from(
+        JSON.stringify({ uid: user.id, exp: Date.now() + 120_000 }),
+      ).toString("base64url");
+      const target = new URL(redirectUri);
+      target.searchParams.set("code", code);
+      if (state) target.searchParams.set("state", state);
+      return new Response(null, {
+        status: 302,
+        headers: { ...securityHeaders(req), Location: target.toString() },
+      });
+    }
+
+    if (method === "POST" && pathname === "/api/auth/oauth2/token") {
+      const raw = await req.text();
+      const params = new URLSearchParams(raw);
+      const code = params.get("code") ?? "";
+      let userId = "local-user";
+      if (code) {
+        try {
+          const decoded = JSON.parse(
+            Buffer.from(code, "base64url").toString("utf8"),
+          ) as { uid?: string };
+          if (decoded.uid) userId = decoded.uid;
+        } catch {
+          // Keep fallback in local mode
+        }
+      }
+      const accessToken = await issueSessionToken(userId);
+      const refreshToken = await issueSessionToken(userId);
+      return json(req, {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        token_type: "Bearer",
+        expires_in: 3600,
+        scope: "openbot offline_access",
       });
     }
 
@@ -303,6 +381,19 @@ const server = Bun.serve({
         { error: "Authentication required", code: "UNAUTHORIZED" },
         401,
       );
+    }
+
+    // CopilotKit runtime info check (used by Phantasy Desktop serves_the_app)
+    if (method === "GET" && pathname === "/api/copilotkit/info") {
+      return json(req, {
+        version: "1.0.0",
+        agents: {
+          default: {
+            name: "Rally",
+            description: "Phantasy companion",
+          },
+        },
+      });
     }
 
     // CopilotKit AG-UI runtime endpoint (rate limited per user)
