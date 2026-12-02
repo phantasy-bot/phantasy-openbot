@@ -16,6 +16,7 @@
     "dev": "bun run generate:app-config && bun run --filter app dev",
     "server:oss": "bun --env-file=.env server/index.ts",
     "start:oss": "bun run server:oss & bun run --filter app serve",
+    "start:desktop": "bash scripts/start-dev.sh",
     "generate:app-config": "bun --env-file=.env scripts/generate-app-config.ts",
     "format": "bunx biome format --write .",
     "format:check": "bunx biome format .",
