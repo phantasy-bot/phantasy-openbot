@@ -47,6 +47,7 @@ function announceServerPort(port: number): Plugin {
         if (
           request.method !== "GET" ||
           requestPath.startsWith("/api") ||
+          requestPath.startsWith("/.well-known") ||
           /\.[^/]+$/.test(requestPath)
         ) {
           return next();

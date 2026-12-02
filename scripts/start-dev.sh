@@ -4,6 +4,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Clear any stale local processes left on 3001 / 3010 from an earlier run
+for port in 3001 3010; do
+  stale=$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)
+  if [ -n "$stale" ]; then
+    echo "Stopping stale process on port $port ($stale)..."
+    kill $stale 2>/dev/null || true
+    sleep 0.5
+  fi
+done
+
 PIDS=()
 
 cleanup() {
