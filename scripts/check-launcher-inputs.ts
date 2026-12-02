@@ -1,4 +1,7 @@
 #!/usr/bin/env bun
+// Throwaway: fails on purpose to prove a failing job cancels its run. Never merge.
+console.error("Deliberate failure for the stop-on-failure live test.");
+process.exit(1);
 /**
  * What OpenBot Desktop hands the server it starts, held against this release's Compose file.
  *
