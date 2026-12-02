@@ -244,8 +244,12 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Workspace + Docked or Floating Overlay Stage */}
+      {/* Workspace + Docked (right column) or Floating Overlay Stage */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {children}
+        </main>
+
         {config.stageVisible && config.viewMode === "workspace" && (
           <aside className="relative hidden w-72 shrink-0 p-3 md:flex lg:w-80">
             <PresenceStage
@@ -254,7 +258,7 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
               className="w-full"
             />
             {menuOpen && (
-              <div className="absolute bottom-4 left-4 z-30">
+              <div className="absolute right-4 bottom-4 z-30">
                 <CompanionMenu
                   open={menuOpen}
                   onClose={() => setMenuOpen(false)}
@@ -267,10 +271,6 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
             )}
           </aside>
         )}
-
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {children}
-        </main>
 
         {/* Overlay mode: floating bottom-right character + centered Ask bar */}
         {config.stageVisible && config.viewMode === "overlay" && (

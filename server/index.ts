@@ -557,30 +557,140 @@ const server = Bun.serve({
       return json(req, { messages: [], nextCursor: null });
     }
 
-    // Identity providers & linked accounts (for /settings)
+    // Organization & person OpenAPI v2 endpoints (exact Page & status schemas)
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/(identity-providers|linked-account-providers)$/.test(
-        pathname,
-      )
+      /^\/api\/v2\/organizations\/[^/]+\/app-setup$/.test(pathname)
     ) {
-      return json(req, { providers: [], required: false, nextCursor: null });
+      return json(req, {
+        directoryAvailable: false,
+        directoryProvider: null,
+        redirectUri: null,
+        authorizesPerAction: false,
+        botsMayCallBack: false,
+      });
     }
 
-    // Generic list endpoints
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/(connections|approvals|artifacts|routines|skills|memories|plugins|teams|members|invitations|models|attention|credentials|api-keys|sessions|linked-accounts|saved-logins)$/.test(
+      /^\/api\/v2\/organizations\/[^/]+\/shortened-tool-names$/.test(pathname)
+    ) {
+      return json(req, { names: {} });
+    }
+
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/people\/[^/]+\/learning-review$/.test(
         pathname,
       )
     ) {
-      const key = pathname.split("/").pop() ?? "items";
+      return json(req, { spaces: [] });
+    }
+
+    if (
+      method === "GET" &&
+      (/^\/api\/v2\/organizations\/[^/]+\/settings\/learning$/.test(pathname) ||
+        /^\/api\/v2\/organizations\/[^/]+\/people\/[^/]+\/learning-settings$/.test(
+          pathname,
+        ))
+    ) {
       return json(req, {
-        [key]: [],
-        providers: [],
-        items: [],
-        nextCursor: null,
+        enabled: false,
+        autoApprove: false,
+        spaces: [],
       });
+    }
+
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/saved-logins\/unusable$/.test(pathname)
+    ) {
+      return json(req, { count: 0, origins: [] });
+    }
+
+    // Exact OpenAPI Page responses for all list endpoints (org-scoped and person-scoped)
+    const LIST_RESPONSES: Record<string, Record<string, unknown>> = {
+      apps: { apps: [], nextCursor: null },
+      "giveable-apps": { apps: [], nextCursor: null },
+      "app-access-requests": { appAccessRequests: [], nextCursor: null },
+      "app-directory": { entries: [], total: 0, nextCursor: null },
+      questions: { questions: [], nextCursor: null },
+      approvals: { approvals: [], nextCursor: null },
+      "approval-rules": { approvalRules: [], nextCursor: null },
+      tasks: { tasks: [], nextCursor: null },
+      "check-ins": { checkIns: [], allowed: false, nextCursor: null },
+      "check-in-items": { checkInItems: [], nextCursor: null },
+      "github-event-sources": { githubEventSources: [], nextCursor: null },
+      "connected-accounts": { accounts: [], nextCursor: null },
+      "notification-transports": {
+        notificationTransports: [],
+        nextCursor: null,
+      },
+      devices: { devices: [], nextCursor: null },
+      deliveries: { deliveries: [], nextCursor: null },
+      "saved-logins": {
+        savedLogins: [],
+        passwordManager: false,
+        nextCursor: null,
+      },
+      "sign-in-requests": { signInRequests: [], nextCursor: null },
+      credentials: { credentials: [], nextCursor: null },
+      "api-keys": { apiKeys: [], nextCursor: null },
+      sessions: { sessions: [], nextCursor: null },
+      "linked-accounts": { linkedAccounts: [], nextCursor: null },
+      "linked-account-providers": {
+        linkedAccountProviders: [],
+        nextCursor: null,
+      },
+      "identity-providers": {
+        identityProviders: [],
+        providers: [],
+        required: false,
+        nextCursor: null,
+      },
+      skills: { skills: [], containerId: null, nextCursor: null },
+      "published-skills": { skills: [], containerId: null, nextCursor: null },
+      "learned-skills": { skills: [], containerId: null, nextCursor: null },
+      recordings: { recordings: [], unavailable: null, nextCursor: null },
+      "skill-sharing-requests": { requests: [], nextCursor: null },
+      connections: { connections: [], nextCursor: null },
+      artifacts: { artifacts: [], nextCursor: null },
+      routines: { routines: [], nextCursor: null },
+      memories: { memories: [], nextCursor: null },
+      "memory-sources": { sources: [], nextCursor: null },
+      goals: { goals: [], nextCursor: null },
+      teams: { teams: [], canCreate: false, nextCursor: null },
+      members: { members: [], nextCursor: null },
+      invitations: { invitations: [], nextCursor: null },
+      computers: {
+        computers: [],
+        isolation: { enabled: false },
+        nextCursor: null,
+      },
+      components: { components: [], nextCursor: null },
+      "data-functions": { functions: [], nextCursor: null },
+      attention: { attention: [], lastPingId: null, nextCursor: null },
+      "audit-events": { auditEvents: [], nextCursor: null },
+      "network-policies": { networkPolicies: [], nextCursor: null },
+      "recorder-connections": {
+        recorderConnections: [],
+        extensionIds: [],
+        nextCursor: null,
+      },
+      models: { models: [], items: [], nextCursor: null },
+      plugins: { plugins: [], items: [], nextCursor: null },
+    };
+
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/(?:people\/[^/]+\/)?([^/]+)$/.test(
+        pathname,
+      )
+    ) {
+      const segment = pathname.split("/").pop() ?? "";
+      if (segment in LIST_RESPONSES) {
+        return json(req, LIST_RESPONSES[segment]);
+      }
     }
 
     if (method === "POST" && pathname === "/api/v2/app-errors") {
@@ -592,6 +702,7 @@ const server = Bun.serve({
         ok: true,
         providers: [],
         items: [],
+        spaces: [],
         nextCursor: null,
       });
     }
