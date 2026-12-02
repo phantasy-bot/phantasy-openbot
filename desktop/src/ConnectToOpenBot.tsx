@@ -43,6 +43,15 @@ function offerFor(kind: string | null | undefined): Offer {
   }
 }
 
+function hasTauriRuntime(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean(
+      (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__,
+    )
+  );
+}
+
 /** The typed address as a link the browser can open. The shell takes no scheme as https too. */
 function browserAddress(address: string) {
   const typed = address.trim();
@@ -137,7 +146,9 @@ export function useConnectToPhantasy({
       // Leaving the screen while the browser is waited on stops that sign-in.
       if (waiting.current) {
         waiting.current = false;
-        invoke("cancel_connect").catch(() => {});
+        if (hasTauriRuntime()) {
+          invoke("cancel_connect").catch(() => {});
+        }
       }
     };
   }, []);
@@ -145,6 +156,10 @@ export function useConnectToPhantasy({
   async function submit() {
     const typed = address.trim();
     if (!typed || phase !== "idle") return;
+    if (!hasTauriRuntime()) {
+      window.location.assign(browserAddress(typed));
+      return;
+    }
     attempt.current += 1;
     const mine = attempt.current;
     const current = () => alive.current && attempt.current === mine;
@@ -247,16 +262,11 @@ export function useConnectToPhantasy({
   };
 }
 
-/** The address field's label, in the person's words: where their company's Phantasy is. */
-export const ADDRESS_LABEL = "Your company's Phantasy address";
+export const ADDRESS_LABEL = "Server address";
 
-/** Who has the address. */
-export const ADDRESS_HELP =
-  "Ask your IT team or whoever set up Phantasy at your company for this address.";
+export const ADDRESS_HELP = "Enter your local or custom server URL.";
 
-/** What Connect does next: the browser, then straight back to this app. */
-export const CONNECT_HAND_OFF =
-  "You'll sign in to it in your browser, then come straight back here.";
+export const CONNECT_HAND_OFF = "";
 
 /**
  * The first screen's lower half when Phantasy runs elsewhere: one field for its address, what
@@ -297,7 +307,7 @@ export function ConnectToPhantasy({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          placeholder="https://openbot.example.com"
+          placeholder="http://127.0.0.1:3010"
           value={address}
           // Held, not greyed out: the address being signed in to stays readable while it waits.
           readOnly={busy}

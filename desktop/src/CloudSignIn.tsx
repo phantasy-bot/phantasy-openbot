@@ -63,11 +63,10 @@ export function cloudHost(address = cloudWebAddress()): string {
 }
 
 /** The button that signs in. */
-export const SIGN_IN_TO_CLOUD = "Sign in to Phantasy Cloud";
+export const SIGN_IN_TO_CLOUD = "Sign in";
 
 /** What happens when the person signs in: the browser, then straight back to this app. */
-export const CLOUD_HAND_OFF =
-  "You'll sign in or create an account in your browser, then come straight back here.";
+export const CLOUD_HAND_OFF = "Continue with your Phantasy account.";
 
 /**
  * The first screen's lower half when Phantasy Cloud is picked: what it is, and the sign-in. This app
@@ -99,10 +98,6 @@ export function CloudSignIn({
   }, [focus, connecting.action]);
   return (
     <section className="cloud-sign-in" aria-label="Phantasy Cloud">
-      <p className="lede">
-        This app connects to Phantasy Cloud, where your Bots run. Your account,
-        Bots and conversations are the same here and at {host}.
-      </p>
       {phase === "waiting" ? (
         <>
           <StatusLine>Finish signing in in your browser.</StatusLine>

@@ -78,11 +78,8 @@ export function Welcome({
         </div>
 
         <header className="setup-header-block" style={{ marginBottom: 20 }}>
-          <h1>Your AI Companion</h1>
-          <p className="lede">
-            Lightweight thin client with live 3D VRM &amp; PNGTuber presence.
-            Zero local containers required.
-          </p>
+          <h1>Meet your companion</h1>
+          <p className="lede">Always by your side, ready to chat and help.</p>
         </header>
 
         <div className="setup-body">
@@ -105,7 +102,7 @@ export function Welcome({
                     className="text-link inline-link"
                     onClick={() => setMode("custom")}
                   >
-                    Connect to Local or Custom Server
+                    Connect to another server
                   </button>
                 </div>
               </div>
@@ -129,7 +126,7 @@ export function Welcome({
                       connecting.change("http://127.0.0.1:3010");
                     }}
                   >
-                    Use Local OSS Server (127.0.0.1:3010)
+                    Use local app (127.0.0.1:3010)
                   </button>
                 </div>
               </div>
