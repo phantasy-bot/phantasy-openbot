@@ -688,7 +688,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       .catch(() => null);
     Promise.all([
       invoke<string | null>("selected_root").catch(() => null),
-      invoke<string>("default_root"),
+      invoke<string>("default_root").catch(() => ""),
       restartOwed,
       interruptedRun,
     ])
