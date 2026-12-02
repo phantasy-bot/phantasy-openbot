@@ -10,6 +10,7 @@ import { useChannelEvents } from "@/lib/channels/use-channel-events";
 import { cn } from "@/lib/utils";
 import { CompanionMenu } from "@/presence/CompanionMenu";
 import { CompanionPreferencesModal } from "@/presence/CompanionPreferencesModal";
+import { CompanionsSidebar } from "@/presence/CompanionsSidebar";
 import { DiaryModal } from "@/presence/DiaryModal";
 import { FloatingAskBar } from "@/presence/FloatingAskBar";
 import { PresenceStage } from "@/presence/PresenceStage";
@@ -244,8 +245,10 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Workspace + Docked (right column) or Floating Overlay Stage */}
+      {/* Left Companions Sidebar + Workspace + Docked (right column) or Floating Overlay Stage */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {config.viewMode === "workspace" && <CompanionsSidebar />}
+
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {children}
         </main>

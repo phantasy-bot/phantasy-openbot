@@ -39,9 +39,21 @@ export type ConversationRecord = {
   org_id: string;
   user_id: string;
   bot_id: string;
+  bot_ids?: string;
   title: string;
   created_at: string;
   updated_at: string;
+};
+
+export type ConversationMessageRecord = {
+  id: string;
+  conversation_id: string;
+  person_id: string | null;
+  bot_id: string | null;
+  role: "user" | "assistant" | "system";
+  text: string;
+  status: string;
+  created_at: string;
 };
 
 export interface Store {
@@ -71,6 +83,16 @@ export interface Store {
     prefs: Partial<UserPreferences>,
   ): Promise<UserPreferences>;
   listBots(orgId: string): Promise<BotRecord[]>;
+  getBot(orgId: string, botId: string): Promise<BotRecord | null>;
+  createBot(input: {
+    id: string;
+    orgId: string;
+    ownerId: string;
+    name: string;
+    description: string;
+    systemPrompt: string;
+    model?: string;
+  }): Promise<BotRecord>;
   listConversations(
     orgId: string,
     userId: string,
@@ -80,6 +102,7 @@ export interface Store {
     orgId: string;
     userId: string;
     botId: string;
+    botIds?: string[];
     title: string;
   }): Promise<ConversationRecord>;
   getConversation(
@@ -87,6 +110,22 @@ export interface Store {
     userId: string,
     conversationId: string,
   ): Promise<ConversationRecord | null>;
+  updateConversationTitle(
+    orgId: string,
+    userId: string,
+    conversationId: string,
+    title: string,
+  ): Promise<ConversationRecord | null>;
+  listMessages(conversationId: string): Promise<ConversationMessageRecord[]>;
+  saveMessage(input: {
+    id: string;
+    conversationId: string;
+    personId: string | null;
+    botId: string | null;
+    role: "user" | "assistant" | "system";
+    text: string;
+    status?: string;
+  }): Promise<ConversationMessageRecord>;
 }
 
 const DEFAULT_BOT_MODEL = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
@@ -154,6 +193,16 @@ function createSqliteStore(): Store {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL,
+      person_id TEXT,
+      bot_id TEXT,
+      role TEXT NOT NULL,
+      text TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'completed',
+      created_at TEXT NOT NULL
+    );
   `);
 
   // Idempotent column migrations for existing local SQLite databases
@@ -167,6 +216,7 @@ function createSqliteStore(): Store {
   };
   ensureColumn("bots", "owner_id", "TEXT NOT NULL DEFAULT 'system'");
   ensureColumn("conversations", "user_id", "TEXT NOT NULL DEFAULT 'local-user'");
+  ensureColumn("conversations", "bot_ids", "TEXT");
   ensureColumn("preferences", "org_id", "TEXT NOT NULL DEFAULT 'default'");
   ensureColumn("preferences", "user_id", "TEXT NOT NULL DEFAULT 'local-user'");
 
@@ -322,6 +372,39 @@ function createSqliteStore(): Store {
         .query("SELECT * FROM bots WHERE org_id = ? ORDER BY created_at ASC")
         .all(orgId) as BotRecord[];
     },
+    async getBot(orgId, botId) {
+      return (
+        (db
+          .query("SELECT * FROM bots WHERE org_id = ? AND id = ? LIMIT 1")
+          .get(orgId, botId) as BotRecord | null) ?? null
+      );
+    },
+    async createBot(input) {
+      const nowIso = new Date().toISOString();
+      const model = input.model ?? DEFAULT_BOT_MODEL;
+      db.query(
+        "INSERT INTO bots (id, org_id, owner_id, name, description, system_prompt, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run(
+        input.id,
+        input.orgId,
+        input.ownerId,
+        input.name,
+        input.description,
+        input.systemPrompt,
+        model,
+        nowIso,
+      );
+      return {
+        id: input.id,
+        org_id: input.orgId,
+        owner_id: input.ownerId,
+        name: input.name,
+        description: input.description,
+        system_prompt: input.systemPrompt,
+        model,
+        created_at: nowIso,
+      };
+    },
     async listConversations(orgId, userId) {
       return db
         .query(
@@ -331,13 +414,17 @@ function createSqliteStore(): Store {
     },
     async createConversation(input) {
       const nowIso = new Date().toISOString();
+      const botIdsJson = JSON.stringify(
+        input.botIds?.length ? input.botIds : [input.botId],
+      );
       db.query(
-        "INSERT INTO conversations (id, org_id, user_id, bot_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO conversations (id, org_id, user_id, bot_id, bot_ids, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       ).run(
         input.id,
         input.orgId,
         input.userId,
         input.botId,
+        botIdsJson,
         input.title,
         nowIso,
         nowIso,
@@ -347,6 +434,7 @@ function createSqliteStore(): Store {
         org_id: input.orgId,
         user_id: input.userId,
         bot_id: input.botId,
+        bot_ids: botIdsJson,
         title: input.title,
         created_at: nowIso,
         updated_at: nowIso,
@@ -361,6 +449,59 @@ function createSqliteStore(): Store {
           .get(conversationId, orgId, userId) as ConversationRecord | null) ??
         null
       );
+    },
+    async updateConversationTitle(orgId, userId, conversationId, title) {
+      const nowIso = new Date().toISOString();
+      db.query(
+        "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+      ).run(title, nowIso, conversationId, orgId, userId);
+      return (
+        (db
+          .query(
+            "SELECT * FROM conversations WHERE id = ? AND org_id = ? AND user_id = ?",
+          )
+          .get(conversationId, orgId, userId) as ConversationRecord | null) ??
+        null
+      );
+    },
+    async listMessages(conversationId) {
+      return db
+        .query(
+          "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at DESC",
+        )
+        .all(conversationId) as ConversationMessageRecord[];
+    },
+    async saveMessage(input) {
+      const nowIso = new Date().toISOString();
+      const status = input.status ?? "completed";
+      db.query(
+        `INSERT INTO messages (id, conversation_id, person_id, bot_id, role, text, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET text = excluded.text, status = excluded.status`,
+      ).run(
+        input.id,
+        input.conversationId,
+        input.personId,
+        input.botId,
+        input.role,
+        input.text,
+        status,
+        nowIso,
+      );
+      db.query("UPDATE conversations SET updated_at = ? WHERE id = ?").run(
+        nowIso,
+        input.conversationId,
+      );
+      return {
+        id: input.id,
+        conversation_id: input.conversationId,
+        person_id: input.personId,
+        bot_id: input.botId,
+        role: input.role,
+        text: input.text,
+        status,
+        created_at: nowIso,
+      };
     },
   };
 
@@ -432,9 +573,25 @@ async function createPostgresStore(databaseUrl: string): Promise<Store> {
       org_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       bot_id TEXT NOT NULL,
+      bot_ids TEXT,
       title TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    ALTER TABLE conversations ADD COLUMN IF NOT EXISTS bot_ids TEXT
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL,
+      person_id TEXT,
+      bot_id TEXT,
+      role TEXT NOT NULL,
+      text TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'completed',
+      created_at TEXT NOT NULL
     )
   `;
 
@@ -581,6 +738,30 @@ async function createPostgresStore(databaseUrl: string): Promise<Store> {
         SELECT * FROM bots WHERE org_id = ${orgId} ORDER BY created_at ASC
       `) as BotRecord[];
     },
+    async getBot(orgId, botId) {
+      const rows = await sql`
+        SELECT * FROM bots WHERE org_id = ${orgId} AND id = ${botId} LIMIT 1
+      `;
+      return (rows[0] as BotRecord | undefined) ?? null;
+    },
+    async createBot(input) {
+      const nowIso = new Date().toISOString();
+      const model = input.model ?? DEFAULT_BOT_MODEL;
+      await sql`
+        INSERT INTO bots (id, org_id, owner_id, name, description, system_prompt, model, created_at)
+        VALUES (${input.id}, ${input.orgId}, ${input.ownerId}, ${input.name}, ${input.description}, ${input.systemPrompt}, ${model}, ${nowIso})
+      `;
+      return {
+        id: input.id,
+        org_id: input.orgId,
+        owner_id: input.ownerId,
+        name: input.name,
+        description: input.description,
+        system_prompt: input.systemPrompt,
+        model,
+        created_at: nowIso,
+      };
+    },
     async listConversations(orgId, userId) {
       return (await sql`
         SELECT * FROM conversations
@@ -590,15 +771,19 @@ async function createPostgresStore(databaseUrl: string): Promise<Store> {
     },
     async createConversation(input) {
       const nowIso = new Date().toISOString();
+      const botIdsJson = JSON.stringify(
+        input.botIds?.length ? input.botIds : [input.botId],
+      );
       await sql`
-        INSERT INTO conversations (id, org_id, user_id, bot_id, title, created_at, updated_at)
-        VALUES (${input.id}, ${input.orgId}, ${input.userId}, ${input.botId}, ${input.title}, ${nowIso}, ${nowIso})
+        INSERT INTO conversations (id, org_id, user_id, bot_id, bot_ids, title, created_at, updated_at)
+        VALUES (${input.id}, ${input.orgId}, ${input.userId}, ${input.botId}, ${botIdsJson}, ${input.title}, ${nowIso}, ${nowIso})
       `;
       return {
         id: input.id,
         org_id: input.orgId,
         user_id: input.userId,
         bot_id: input.botId,
+        bot_ids: botIdsJson,
         title: input.title,
         created_at: nowIso,
         updated_at: nowIso,
@@ -611,6 +796,48 @@ async function createPostgresStore(databaseUrl: string): Promise<Store> {
         LIMIT 1
       `;
       return (rows[0] as ConversationRecord | undefined) ?? null;
+    },
+    async updateConversationTitle(orgId, userId, conversationId, title) {
+      const nowIso = new Date().toISOString();
+      await sql`
+        UPDATE conversations SET title = ${title}, updated_at = ${nowIso}
+        WHERE id = ${conversationId} AND org_id = ${orgId} AND user_id = ${userId}
+      `;
+      const rows = await sql`
+        SELECT * FROM conversations
+        WHERE id = ${conversationId} AND org_id = ${orgId} AND user_id = ${userId}
+        LIMIT 1
+      `;
+      return (rows[0] as ConversationRecord | undefined) ?? null;
+    },
+    async listMessages(conversationId) {
+      return (await sql`
+        SELECT * FROM messages
+        WHERE conversation_id = ${conversationId}
+        ORDER BY created_at DESC
+      `) as ConversationMessageRecord[];
+    },
+    async saveMessage(input) {
+      const nowIso = new Date().toISOString();
+      const status = input.status ?? "completed";
+      await sql`
+        INSERT INTO messages (id, conversation_id, person_id, bot_id, role, text, status, created_at)
+        VALUES (${input.id}, ${input.conversationId}, ${input.personId}, ${input.botId}, ${input.role}, ${input.text}, ${status}, ${nowIso})
+        ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text, status = EXCLUDED.status
+      `;
+      await sql`
+        UPDATE conversations SET updated_at = ${nowIso} WHERE id = ${input.conversationId}
+      `;
+      return {
+        id: input.id,
+        conversation_id: input.conversationId,
+        person_id: input.personId,
+        bot_id: input.botId,
+        role: input.role,
+        text: input.text,
+        status,
+        created_at: nowIso,
+      };
     },
   };
 

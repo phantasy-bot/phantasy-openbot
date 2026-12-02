@@ -84,16 +84,32 @@ function formatBot(row: {
   };
 }
 
+function parseBotIds(row: { bot_id: string; bot_ids?: string }): string[] {
+  if (row.bot_ids) {
+    try {
+      const parsed = JSON.parse(row.bot_ids);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map(String);
+      }
+    } catch {
+      // fall through to single botId
+    }
+  }
+  return [row.bot_id];
+}
+
 function formatConversation(row: {
   id: string;
   bot_id: string;
+  bot_ids?: string;
   title: string;
   created_at: string;
 }) {
+  const botIds = parseBotIds(row);
   return {
     id: row.id,
     name: row.title,
-    botIds: [row.bot_id],
+    botIds,
     threadId: row.id,
     active: true,
     lastMessageAt: null,
@@ -108,6 +124,111 @@ function formatConversation(row: {
     task: false,
     work: [],
   };
+}
+
+async function generateCompanionReply(input: {
+  botName: string;
+  systemPrompt: string;
+  model: string;
+  history: Array<{ role: "user" | "assistant" | "system"; text: string }>;
+  peerNames: string[];
+}): Promise<string> {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    return `[${input.botName}] Ready when you configure OPENAI_API_KEY in .env.`;
+  }
+  const baseUrl = (
+    process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
+  ).replace(/\/+$/, "");
+  const peerLine =
+    input.peerNames.length > 1
+      ? ` You are in a group conversation alongside: ${input.peerNames.join(", ")}. Keep your reply concise and in-character.`
+      : "";
+  const messages = [
+    { role: "system" as const, content: `${input.systemPrompt}${peerLine}` },
+    ...input.history
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: m.text })),
+  ];
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: input.model || process.env.OPENAI_MODEL || "gpt-4o-mini",
+      messages,
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => res.statusText);
+    return `Could not reach model (${res.status}): ${errText.slice(0, 140)}`;
+  }
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  return (
+    data.choices?.[0]?.message?.content?.trim() ||
+    "I heard you, though the model returned an empty reply."
+  );
+}
+
+async function runGroupReplies(input: {
+  orgId: string;
+  conversationId: string;
+  userId: string;
+  targetBotIds: string[];
+}): Promise<void> {
+  const allBots = await store.listBots(input.orgId);
+  const botById = new Map(allBots.map((b) => [b.id, b]));
+  const peerNames = input.targetBotIds.map(
+    (id) => botById.get(id)?.name ?? id,
+  );
+
+  for (const botId of input.targetBotIds) {
+    const bot = botById.get(botId);
+    const botName = bot?.name ?? "Companion";
+    const msgId = crypto.randomUUID();
+    await store.saveMessage({
+      id: msgId,
+      conversationId: input.conversationId,
+      personId: input.userId,
+      botId,
+      role: "assistant",
+      text: "",
+      status: "running",
+    });
+
+    const historyRows = (await store.listMessages(input.conversationId))
+      .filter((m) => m.text.length > 0)
+      .reverse();
+    const reply = await generateCompanionReply({
+      botName,
+      systemPrompt:
+        bot?.system_prompt ?? `You are ${botName}, a helpful companion.`,
+      model: bot?.model ?? process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      history: historyRows.map((m) => ({
+        role: m.role,
+        text: m.bot_id && m.bot_id !== botId
+          ? `[${botById.get(m.bot_id)?.name ?? m.bot_id}]: ${m.text}`
+          : m.text,
+      })),
+      peerNames,
+    }).catch((err: unknown) =>
+      err instanceof Error ? `Error: ${err.message}` : "Failed to reply.",
+    );
+
+    await store.saveMessage({
+      id: msgId,
+      conversationId: input.conversationId,
+      personId: input.userId,
+      botId,
+      role: "assistant",
+      text: reply,
+      status: "completed",
+    });
+  }
 }
 
 const server = Bun.serve({
@@ -430,11 +551,20 @@ const server = Bun.serve({
       });
     }
 
-    if (method === "GET" && pathname === "/api/v2/people/me/capabilities") {
+    if (
+      method === "GET" &&
+      (/^\/api\/v2\/people\/me\/capabilities$/.test(pathname) ||
+        /^\/api\/v2\/organizations\/[^/]+\/people\/[^/]+\/capabilities$/.test(
+          pathname,
+        ))
+    ) {
       return json(req, {
-        isolatedBots: false,
-        canCreateOrganizations: false,
-        canManageBilling: false,
+        capabilities: {
+          isolatedComputers: false,
+          builtInBots: true,
+          generativeUi: true,
+        },
+        enforced: false,
       });
     }
 
@@ -472,6 +602,82 @@ const server = Bun.serve({
       }
     }
 
+    // Setup checklist (/settings/setup)
+    if (
+      /^\/api\/v2\/organizations\/[^/]+\/setup-checklist(?:\/check)?$/.test(
+        pathname,
+      )
+    ) {
+      return json(req, {
+        audience: "admin",
+        rows: [
+          {
+            id: "model",
+            scope: "deployment",
+            title: "AI model provider",
+            required: true,
+            status: "ready",
+            ready: true,
+            detail: process.env.OPENAI_BASE_URL
+              ? "Connected to Phantasy Gateway."
+              : "Connected to OpenAI-compatible provider.",
+            fix: null,
+          },
+          {
+            id: "chat",
+            scope: "deployment",
+            title: "Companion chat",
+            required: false,
+            status: "ready",
+            ready: true,
+            detail: "Ready for 1-on-1 and group chats.",
+            fix: null,
+          },
+        ],
+      });
+    }
+
+    // Model catalogue & single AI connection
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/model-catalogue$/.test(pathname)
+    ) {
+      const defaultModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
+      return json(req, {
+        provider: process.env.OPENAI_BASE_URL ? "gateway" : "openai",
+        source: process.env.OPENAI_BASE_URL ? "gateway" : "openai",
+        exposure: "all",
+        default: defaultModel,
+        models: [
+          {
+            id: defaultModel,
+            label: defaultModel,
+            vendor: "openai",
+          },
+        ],
+        choosable: true,
+        listed: true,
+        connections: [],
+        imageModels: [],
+        imageModel: null,
+      });
+    }
+
+    if (
+      method === "GET" &&
+      (/^\/api\/v2\/organizations\/[^/]+\/ai-connection$/.test(pathname) ||
+        /^\/api\/v2\/organizations\/[^/]+\/people\/[^/]+\/ai-connection$/.test(
+          pathname,
+        ))
+    ) {
+      return json(req, {
+        connected: true,
+        source: process.env.OPENAI_BASE_URL ? "gateway" : "openai",
+        provider: process.env.OPENAI_BASE_URL ? "gateway" : "openai",
+        hasKey: Boolean(process.env.OPENAI_API_KEY?.trim()),
+      });
+    }
+
     // AI connections
     if (
       method === "GET" &&
@@ -493,20 +699,60 @@ const server = Bun.serve({
       });
     }
 
-    // Bots
+    // Bots (GET + POST create companion)
     const botsMatch = pathname.match(
       /^\/api\/v2\/organizations\/([^/]+)\/bots$/,
     );
-    if (botsMatch && method === "GET") {
+    if (botsMatch) {
       const orgId = decodeURIComponent(botsMatch[1] ?? "default");
-      const rows = await store.listBots(orgId);
-      return json(req, {
-        bots: rows.map(formatBot),
-        nextCursor: null,
-      });
+      if (method === "GET") {
+        const rows = await store.listBots(orgId);
+        return json(req, {
+          bots: rows.map(formatBot),
+          nextCursor: null,
+        });
+      }
+      if (method === "POST") {
+        const body = (await req.json().catch(() => ({}))) as {
+          name?: string;
+          roleDescription?: string;
+          title?: string;
+          instructions?: string;
+          model?: string;
+        };
+        const name = body.name?.trim() || "New Companion";
+        const created = await store.createBot({
+          id: crypto.randomUUID(),
+          orgId,
+          ownerId: user.id,
+          name,
+          description:
+            body.roleDescription?.trim() ||
+            body.title?.trim() ||
+            `${name} companion`,
+          systemPrompt:
+            body.instructions?.trim() ||
+            `You are ${name}, a helpful and expressive companion.`,
+          model: body.model,
+        });
+        return json(req, { bot: formatBot(created) }, 201);
+      }
     }
 
-    // Conversations (per-user isolated)
+    const botMatch = pathname.match(
+      /^\/api\/v2\/organizations\/([^/]+)\/bots\/([^/]+)$/,
+    );
+    if (botMatch && method === "GET") {
+      const orgId = decodeURIComponent(botMatch[1] ?? "default");
+      const botId = decodeURIComponent(botMatch[2] ?? "default");
+      const bot = await store.getBot(orgId, botId);
+      if (!bot) {
+        return json(req, { error: "Bot not found" }, 404);
+      }
+      return json(req, { bot: formatBot(bot) });
+    }
+
+    // Conversations & Group Chats (per-user isolated)
     const convsMatch = pathname.match(
       /^\/api\/v2\/organizations\/([^/]+)\/conversations$/,
     );
@@ -522,14 +768,34 @@ const server = Bun.serve({
       if (method === "POST") {
         const body = (await req.json().catch(() => ({}))) as {
           botId?: string;
+          botIds?: string[];
           title?: string;
+          name?: string;
         };
+        const botIds =
+          Array.isArray(body.botIds) && body.botIds.length > 0
+            ? body.botIds
+            : [body.botId ?? "default"];
+        let defaultTitle = "Chat with Rally";
+        if (botIds.length > 1) {
+          const allBots = await store.listBots(orgId);
+          const names = botIds.map(
+            (id) => allBots.find((b) => b.id === id)?.name ?? id,
+          );
+          defaultTitle = names.join(", ");
+        } else {
+          const singleBot = await store.getBot(orgId, botIds[0] ?? "default");
+          if (singleBot) {
+            defaultTitle = `Chat with ${singleBot.name}`;
+          }
+        }
         const created = await store.createConversation({
           id: crypto.randomUUID(),
           orgId,
           userId: user.id,
-          botId: body.botId ?? "default",
-          title: body.title ?? "Chat with Rally",
+          botId: botIds[0] ?? "default",
+          botIds,
+          title: body.name?.trim() || body.title?.trim() || defaultTitle,
         });
         return json(req, { conversation: formatConversation(created) }, 201);
       }
@@ -538,23 +804,176 @@ const server = Bun.serve({
     const convMatch = pathname.match(
       /^\/api\/v2\/organizations\/([^/]+)\/conversations\/([^/]+)$/,
     );
-    if (convMatch && method === "GET") {
+    if (convMatch) {
       const orgId = decodeURIComponent(convMatch[1] ?? "default");
       const convId = decodeURIComponent(convMatch[2] ?? "");
-      const found = await store.getConversation(orgId, user.id, convId);
-      if (!found) {
-        return json(req, { error: "Conversation not found" }, 404);
+      if (method === "GET") {
+        const found = await store.getConversation(orgId, user.id, convId);
+        if (!found) {
+          return json(req, { error: "Conversation not found" }, 404);
+        }
+        return json(req, { conversation: formatConversation(found) });
       }
-      return json(req, { conversation: formatConversation(found) });
+      if (method === "PATCH") {
+        const body = (await req.json().catch(() => ({}))) as {
+          title?: string | null;
+        };
+        if (typeof body.title === "string" && body.title.trim()) {
+          const updated = await store.updateConversationTitle(
+            orgId,
+            user.id,
+            convId,
+            body.title.trim(),
+          );
+          if (!updated) {
+            return json(req, { error: "Conversation not found" }, 404);
+          }
+          return json(req, { conversation: formatConversation(updated) });
+        }
+        const found = await store.getConversation(orgId, user.id, convId);
+        if (!found) {
+          return json(req, { error: "Conversation not found" }, 404);
+        }
+        return json(req, { conversation: formatConversation(found) });
+      }
+    }
+
+    const convMembersMatch = pathname.match(
+      /^\/api\/v2\/organizations\/([^/]+)\/conversations\/([^/]+)\/members$/,
+    );
+    if (convMembersMatch && method === "GET") {
+      const orgId = decodeURIComponent(convMembersMatch[1] ?? "default");
+      const convId = decodeURIComponent(convMembersMatch[2] ?? "");
+      const found = await store.getConversation(orgId, user.id, convId);
+      const botIds = found ? parseBotIds(found) : ["default"];
+      const allBots = await store.listBots(orgId);
+      const botMembers = botIds.map((id) => ({
+        kind: "bot",
+        id,
+        name: allBots.find((b) => b.id === id)?.name ?? id,
+      }));
+      return json(req, {
+        members: [
+          ...botMembers,
+          {
+            kind: "person",
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            creator: true,
+          },
+        ],
+        nextCursor: null,
+      });
+    }
+
+    const convMessagesMatch = pathname.match(
+      /^\/api\/v2\/organizations\/([^/]+)\/conversations\/([^/]+)\/messages$/,
+    );
+    if (convMessagesMatch) {
+      const orgId = decodeURIComponent(convMessagesMatch[1] ?? "default");
+      const convId = decodeURIComponent(convMessagesMatch[2] ?? "");
+      if (method === "GET") {
+        const rows = await store.listMessages(convId);
+        return json(req, {
+          messages: rows.map((m) => ({
+            id: m.id,
+            role: m.role,
+            personId: m.person_id,
+            botId: m.bot_id,
+            text: m.text,
+            status: m.status,
+            createdAt: m.created_at,
+          })),
+          nextCursor: null,
+        });
+      }
+      if (method === "POST") {
+        const found = await store.getConversation(orgId, user.id, convId);
+        if (!found) {
+          return json(req, { error: "Conversation not found" }, 404);
+        }
+        const body = (await req.json().catch(() => ({}))) as {
+          id?: string;
+          text?: string;
+          botId?: string | null;
+        };
+        const text = body.text?.trim() ?? "";
+        if (!text) {
+          return json(req, { error: "text is required" }, 400);
+        }
+        const saved = await store.saveMessage({
+          id: body.id || crypto.randomUUID(),
+          conversationId: convId,
+          personId: user.id,
+          botId: null,
+          role: "user",
+          text,
+          status: "completed",
+        });
+        const convBots = parseBotIds(found);
+        const targetBotIds =
+          body.botId && convBots.includes(body.botId)
+            ? [body.botId]
+            : convBots;
+        void runGroupReplies({
+          orgId,
+          conversationId: convId,
+          userId: user.id,
+          targetBotIds,
+        });
+        return json(
+          req,
+          {
+            message: {
+              id: saved.id,
+              role: saved.role,
+              personId: saved.person_id,
+              botId: saved.bot_id,
+              text: saved.text,
+              status: saved.status,
+              createdAt: saved.created_at,
+            },
+          },
+          201,
+        );
+      }
     }
 
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/conversations\/[^/]+\/messages$/.test(
+      /^\/api\/v2\/organizations\/[^/]+\/conversations\/[^/]+\/refused-turns$/.test(
         pathname,
       )
     ) {
-      return json(req, { messages: [], nextCursor: null });
+      return json(req, { refusedTurns: [], nextCursor: null });
+    }
+
+    // Approval preferences & org settings (Approvals & Questions inbox)
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/people\/[^/]+\/approval-preferences$/.test(
+        pathname,
+      )
+    ) {
+      return json(req, {
+        enabled: true,
+        autoReview: true,
+        hostCommands: "ask",
+        effectiveHostCommands: "ask",
+      });
+    }
+
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/approval-settings$/.test(pathname)
+    ) {
+      return json(req, {
+        enforceAutoReview: false,
+        customRulesEnabled: true,
+        hostCommandsCap: "allow",
+        actionKinds: {},
+      });
     }
 
     // Organization & person OpenAPI v2 endpoints (exact Page & status schemas)
@@ -617,6 +1036,7 @@ const server = Bun.serve({
       questions: { questions: [], nextCursor: null },
       approvals: { approvals: [], nextCursor: null },
       "approval-rules": { approvalRules: [], nextCursor: null },
+      "conversation-grants": { conversationGrants: [], nextCursor: null },
       tasks: { tasks: [], nextCursor: null },
       "check-ins": { checkIns: [], allowed: false, nextCursor: null },
       "check-in-items": { checkInItems: [], nextCursor: null },
