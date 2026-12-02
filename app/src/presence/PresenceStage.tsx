@@ -1,5 +1,6 @@
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { type Live2DController, mountLive2D } from "./live2d-runtime";
 import { updatePresenceConfig, usePresenceConfig } from "./store";
 import { resolvePngtuberFrame } from "./types";
 import { useAgentPresence } from "./use-agent-presence";
@@ -21,6 +22,8 @@ export function PresenceStage({
   const presence = useAgentPresence({ voiceEnabled: config.voiceEnabled });
   const vrmHostRef = useRef<HTMLDivElement | null>(null);
   const vrmControllerRef = useRef<VRMController | null>(null);
+  const live2dHostRef = useRef<HTMLDivElement | null>(null);
+  const live2dControllerRef = useRef<Live2DController | null>(null);
   const internalFileInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = externalFileInputRef ?? internalFileInputRef;
   const [vrmLoading, setVrmLoading] = useState(false);
@@ -28,6 +31,10 @@ export function PresenceStage({
   const [dragOver, setDragOver] = useState(false);
 
   const useVrm = config.renderer === "vrm" && Boolean(config.vrmUrl);
+  const useLive2d =
+    config.renderer === "live2d" &&
+    Boolean(config.live2dCoreUrl) &&
+    Boolean(config.live2dModelUrl);
 
   useEffect(() => {
     const host = vrmHostRef.current;
@@ -66,11 +73,57 @@ export function PresenceStage({
   }, [useVrm, config.vrmUrl]);
 
   useEffect(() => {
-    vrmControllerRef.current?.setState({
+    const host = live2dHostRef.current;
+    if (
+      !useLive2d ||
+      !config.live2dCoreUrl ||
+      !config.live2dModelUrl ||
+      !host
+    ) {
+      live2dControllerRef.current?.destroy();
+      live2dControllerRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    setVrmLoading(true);
+    setVrmError(null);
+
+    mountLive2D(host, {
+      coreUrl: config.live2dCoreUrl,
+      modelUrl: config.live2dModelUrl,
+    })
+      .then((controller) => {
+        if (cancelled) {
+          controller.destroy();
+          return;
+        }
+        live2dControllerRef.current = controller;
+        setVrmLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setVrmLoading(false);
+        setVrmError(
+          error instanceof Error ? error.message : "Failed to load Live2D model",
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      live2dControllerRef.current?.destroy();
+      live2dControllerRef.current = null;
+    };
+  }, [useLive2d, config.live2dCoreUrl, config.live2dModelUrl]);
+
+  useEffect(() => {
+    const state = {
       talking: presence.talking,
       blink: presence.blink,
       expression: presence.expression,
-    });
+    };
+    vrmControllerRef.current?.setState(state);
+    live2dControllerRef.current?.setState(state);
   }, [presence.talking, presence.blink, presence.expression]);
 
   const loadVrmFile = (file: File) => {
@@ -151,6 +204,15 @@ export function PresenceStage({
             {vrmLoading && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-zinc-400">
                 Loading 3D VRM...
+              </div>
+            )}
+          </>
+        ) : useLive2d ? (
+          <>
+            <div ref={live2dHostRef} className="h-full w-full" />
+            {vrmLoading && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-zinc-400">
+                Loading Live2D...
               </div>
             )}
           </>

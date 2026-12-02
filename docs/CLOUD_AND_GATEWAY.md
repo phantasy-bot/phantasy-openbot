@@ -25,5 +25,7 @@ OPENAI_API_KEY=<your-gateway-key>
 
 - **VRM (`three` + `@pixiv/three-vrm`) — 100% Open Source (MIT):**
   Both `three` and `@pixiv/three-vrm` are MIT-licensed and safe to bundle in open-source and commercial deployments. Individual `.vrm` model files carry their own creator licenses (e.g., CC0, CC-BY, VRoid Studio terms).
-- **Live2D Cubism SDK — Proprietary:**
-  `live2dcubismcore.min.js` and the native Cubism Core are proprietary software owned by Live2D Inc. and **cannot** be committed or redistributed inside an MIT open-source repository. Free/Indie distribution is permitted by Live2D Inc. only under their proprietary license terms (with revenue thresholds and required notices), or via a commercial Enterprise license. If Live2D support is needed, load the user's own Cubism Core at runtime rather than bundling it in git.
+- **Live2D Cubism SDK — Proprietary (User-Supplied BYO Core):**
+  `live2dcubismcore.min.js` and the native Cubism Core are proprietary software owned by Live2D Inc. and **cannot** be committed or redistributed inside an MIT open-source repository.
+  - **Do you need it?** No—**VRM** and **PNGTuber** work out of the box with zero Cubism files.
+  - **How to use Live2D:** Download the official **Cubism SDK for Web** from Live2D Inc., then open **Companion → Live2D (Optional BYO Cubism Core)** in the Phantasy UI and supply your local `live2dcubismcore.min.js` (via file picker or URL) along with your `.model3.json` model URL. Phantasy loads it dynamically at runtime without bundling any proprietary SDK files.

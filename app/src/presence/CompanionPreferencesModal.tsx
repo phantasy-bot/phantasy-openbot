@@ -225,6 +225,85 @@ export function CompanionPreferencesModal({
 
               <div className="space-y-2">
                 <h3 className="text-[11px] font-medium text-zinc-400">
+                  Live2D (Optional BYO Cubism Core)
+                </h3>
+                <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
+                  <p className="text-[11px] leading-relaxed text-zinc-400">
+                    VRM and PNGTuber work out of the box (MIT). To render Live2D
+                    Cubism models, supply your own{" "}
+                    <code className="text-zinc-200">
+                      live2dcubismcore.min.js
+                    </code>{" "}
+                    from Live2D&apos;s official SDK and a{" "}
+                    <code className="text-zinc-200">.model3.json</code> URL.
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="shrink-0 text-zinc-300">Cubism Core</span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="url"
+                        placeholder="https://.../live2dcubismcore.min.js"
+                        value={config.live2dCoreUrl ?? ""}
+                        onChange={(e) =>
+                          updatePresenceConfig({
+                            live2dCoreUrl: e.target.value || null,
+                          })
+                        }
+                        className="w-56 rounded-md border border-white/15 bg-zinc-900 px-2.5 py-1 text-[11px] text-white placeholder:text-zinc-500"
+                      />
+                      <label className="cursor-pointer rounded-md bg-white/10 px-2 py-1 text-[11px] text-white hover:bg-white/20">
+                        File
+                        <input
+                          type="file"
+                          accept=".js"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            updatePresenceConfig({
+                              live2dCoreUrl: URL.createObjectURL(file),
+                            });
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="shrink-0 text-zinc-300">
+                      Model (.model3.json)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="url"
+                        placeholder="https://.../model.model3.json"
+                        value={config.live2dModelUrl ?? ""}
+                        onChange={(e) =>
+                          updatePresenceConfig({
+                            live2dModelUrl: e.target.value || null,
+                          })
+                        }
+                        className="w-56 rounded-md border border-white/15 bg-zinc-900 px-2.5 py-1 text-[11px] text-white placeholder:text-zinc-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          !config.live2dCoreUrl || !config.live2dModelUrl
+                        }
+                        onClick={() =>
+                          updatePresenceConfig({ renderer: "live2d" })
+                        }
+                        className="rounded-md bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-950 disabled:opacity-40"
+                      >
+                        Use Live2D
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-[11px] font-medium text-zinc-400">
                   Connectors & Channels
                 </h3>
                 <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">

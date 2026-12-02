@@ -1,4 +1,4 @@
-export type PresenceRenderer = "vrm" | "pngtuber";
+export type PresenceRenderer = "vrm" | "pngtuber" | "live2d";
 
 export type PresenceExpression =
   | "idle"
@@ -22,6 +22,8 @@ export type PresenceConfig = {
   renderer: PresenceRenderer;
   vrmUrl: string | null;
   vrmName: string | null;
+  live2dCoreUrl: string | null;
+  live2dModelUrl: string | null;
   outfit: PresenceOutfit;
   viewMode: PresenceViewMode;
   voiceEnabled: boolean;
@@ -40,6 +42,8 @@ export const DEFAULT_PRESENCE_CONFIG: PresenceConfig = {
   renderer: "pngtuber",
   vrmUrl: null,
   vrmName: null,
+  live2dCoreUrl: null,
+  live2dModelUrl: null,
   outfit: "tubetop",
   viewMode: "workspace",
   voiceEnabled: false,
