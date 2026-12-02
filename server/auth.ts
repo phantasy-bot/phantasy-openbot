@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { store, type UserRecord } from "./db";
 
 export const SESSION_COOKIE_NAME = "phantasy_session";
@@ -89,6 +89,47 @@ export function checkRateLimit(
   timestamps.push(now);
   buckets.set(key, timestamps);
   return true;
+}
+
+export type CloudHandoffPayload = {
+  sub: string;
+  email: string;
+  name: string;
+  exp: number;
+};
+
+export function verifyCloudHandoffToken(
+  token: string,
+): CloudHandoffPayload | null {
+  const secret =
+    process.env.PHANTASY_CLOUD_HANDOFF_SECRET ||
+    (process.env.NODE_ENV === "production"
+      ? ""
+      : "phantasy-dev-handoff-secret");
+  if (!secret) return null;
+
+  const [payloadB64, sigB64] = token.split(".");
+  if (!payloadB64 || !sigB64) return null;
+
+  const expectedSig = createHmac("sha256", secret)
+    .update(payloadB64)
+    .digest("base64url");
+  const a = Buffer.from(sigB64);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payloadB64, "base64url").toString("utf8"),
+    ) as CloudHandoffPayload;
+    if (!parsed.sub || !parsed.email || typeof parsed.exp !== "number") {
+      return null;
+    }
+    if (Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function clientIp(req: Request): string {

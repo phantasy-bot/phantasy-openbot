@@ -7,6 +7,7 @@ import {
   isMultiUserMode,
   issueSessionCookie,
   resolveRequestUser,
+  verifyCloudHandoffToken,
 } from "./auth";
 import { handleCopilotRequest } from "./copilot";
 import { store } from "./db";
@@ -153,7 +154,7 @@ const server = Bun.serve({
         voice: true,
         durableHistory: true,
         authProviders: [],
-        hostedSignIn: false,
+        hostedSignIn: Boolean(process.env.PHANTASY_CLOUD_URL),
         ssoConfigured: false,
         ssoRequired: false,
         builtInBots: true,
@@ -169,6 +170,50 @@ const server = Bun.serve({
     if (pathname.startsWith("/api/auth/")) {
       if (!checkRateLimit(`auth:${ip}`, 20, 60_000)) {
         return json(req, { error: "Too many auth requests" }, 429);
+      }
+
+      if (method === "GET" && pathname === "/api/auth/hosted/sign-in") {
+        const cloudUrl = (
+          process.env.PHANTASY_CLOUD_URL ?? "https://my.phantasy.bot"
+        ).replace(/\/+$/, "");
+        const callbackUrl = new URL("/api/auth/cloud-handoff", url.origin);
+        const nextPath = url.searchParams.get("next") ?? "/";
+        const target = new URL("/api/auth/openbot-handoff", cloudUrl);
+        target.searchParams.set("redirect_uri", callbackUrl.toString());
+        target.searchParams.set("next", nextPath);
+        return new Response(null, {
+          status: 302,
+          headers: { ...securityHeaders(req), Location: target.toString() },
+        });
+      }
+
+      if (method === "GET" && pathname === "/api/auth/cloud-handoff") {
+        const token = url.searchParams.get("token") ?? "";
+        const nextPath = url.searchParams.get("next") ?? "/";
+        const payload = verifyCloudHandoffToken(token);
+        if (!payload) {
+          return json(req, { error: "Invalid or expired handoff token" }, 401);
+        }
+        let user = await store.findUserByEmail(payload.email);
+        if (!user) {
+          user = await store.createUser({
+            id: payload.sub,
+            email: payload.email,
+            name: payload.name || "Creator",
+            passwordHash: "",
+            role: "member",
+          });
+        }
+        const cookie = await issueSessionCookie(user.id);
+        const safeNext = nextPath.startsWith("/") ? nextPath : "/";
+        return new Response(null, {
+          status: 302,
+          headers: {
+            ...securityHeaders(req),
+            "Set-Cookie": cookie,
+            Location: safeNext,
+          },
+        });
       }
 
       if (method === "POST" && pathname === "/api/auth/sign-up") {
