@@ -156,6 +156,20 @@ function createSqliteStore(): Store {
     );
   `);
 
+  // Idempotent column migrations for existing local SQLite databases
+  const ensureColumn = (table: string, column: string, def: string) => {
+    const cols = db.query(`PRAGMA table_info(${table})`).all() as Array<{
+      name: string;
+    }>;
+    if (!cols.some((c) => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+    }
+  };
+  ensureColumn("bots", "owner_id", "TEXT NOT NULL DEFAULT 'system'");
+  ensureColumn("conversations", "user_id", "TEXT NOT NULL DEFAULT 'local-user'");
+  ensureColumn("preferences", "org_id", "TEXT NOT NULL DEFAULT 'default'");
+  ensureColumn("preferences", "user_id", "TEXT NOT NULL DEFAULT 'local-user'");
+
   const now = new Date().toISOString();
   db.query(
     "INSERT OR IGNORE INTO organizations (id, name, slug, created_at) VALUES (?, ?, ?, ?)",
