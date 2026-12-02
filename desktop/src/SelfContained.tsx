@@ -2,12 +2,12 @@ import { IconDeviceLaptop } from "./icons";
 import { BUSINESS_URL } from "../../shared/openbot-for-business";
 import { ExternalLink } from "./ExternalLink";
 
-/** The heading Start shows while it updates the OpenBot that runs on this computer. */
-export const UPDATING_SELF_CONTAINED = "Updating OpenBot (Self-Contained)";
+/** The heading Start shows while it updates the Phantasy that runs on this computer. */
+export const UPDATING_SELF_CONTAINED = "Updating Phantasy (Self-Contained)";
 
 /**
- * Why updating OpenBot shows a screen at all, under the update's progress: this OpenBot runs
- * entirely on this computer, so its update runs here too. Then OpenBot for Business, for teams and
+ * Why updating Phantasy shows a screen at all, under the update's progress: this Phantasy runs
+ * entirely on this computer, so its update runs here too. Then Phantasy for Business, for teams and
  * production, and one link to book a demo, opened in the person's browser. A consumer app updates
  * without a screen like this one, and this says why this one has it.
  *
@@ -27,11 +27,11 @@ export function SelfContainedNote() {
       <div className="self-contained-words">
         <h2 id="self-contained-heading">Everything runs on this computer</h2>
         <p className="self-contained-why">
-          This OpenBot is self-contained. Its services run here, so they update
+          This Phantasy is self-contained. Its services run here, so they update
           here too.
         </p>
         <p>
-          For teams and production, OpenBot for Business runs in OpenBot Cloud,
+          For teams and production, Phantasy for Business runs in Phantasy Cloud,
           your own cloud or on-prem.{" "}
           <ExternalLink href={BUSINESS_URL}>Book a demo</ExternalLink>
         </p>

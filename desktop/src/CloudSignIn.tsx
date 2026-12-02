@@ -2,12 +2,12 @@ import { useEffect } from "react";
 import type { Connecting } from "./ConnectToOpenBot";
 import { ExternalLink } from "./ExternalLink";
 import { StatusLine } from "./SetupProgress";
-import { UpdateOpenBot } from "./UpdateOpenBot";
+import { UpdatePhantasy } from "./UpdateOpenBot";
 
 /**
- * OpenBot Cloud's address for programs: the OpenBot CopilotKit runs, on the name whose edge never
+ * Phantasy Cloud's address for programs: the Phantasy CopilotKit runs, on the name whose edge never
  * challenges a caller. This app connects to it, checks it, posts its sign-in code to it and calls
- * its API there. It is the same OpenBot as {@link OPENBOT_CLOUD_WEB_URL}.
+ * its API there. It is the same Phantasy as {@link OPENBOT_CLOUD_WEB_URL}.
  */
 export const OPENBOT_CLOUD_URL = "https://api.phantasy.bot";
 
@@ -19,9 +19,9 @@ export const OPENBOT_CLOUD_URL = "https://api.phantasy.bot";
 export const OPENBOT_CLOUD_WEB_URL = "https://my.phantasy.bot";
 
 /**
- * Whether this build offers OpenBot Cloud on the first screen. Off unless the build sets
+ * Whether this build offers Phantasy Cloud on the first screen. Off unless the build sets
  * `VITE_OPENBOT_CLOUD_ENABLED=true`: until Cloud is open to everybody, a build shows the first
- * screen without it (OpenBot (Self-Contained), OpenBot for Business, and connecting to an address).
+ * screen without it (Phantasy (Self-Contained), Phantasy for Business, and connecting to an address).
  * Read when the screen draws, so a test can set it.
  */
 export function cloudEnabled(): boolean {
@@ -31,8 +31,8 @@ export function cloudEnabled(): boolean {
 }
 
 /**
- * Where this build signs in to OpenBot Cloud. `VITE_OPENBOT_CLOUD_URL` points a build at another
- * OpenBot, such as a test stack; unset, it is {@link OPENBOT_CLOUD_URL}.
+ * Where this build signs in to Phantasy Cloud. `VITE_OPENBOT_CLOUD_URL` points a build at another
+ * Phantasy, such as a test stack; unset, it is {@link OPENBOT_CLOUD_URL}.
  */
 export function cloudAddress(): string {
   return (
@@ -41,8 +41,8 @@ export function cloudAddress(): string {
 }
 
 /**
- * Where people open this build's OpenBot Cloud in a browser. `VITE_OPENBOT_CLOUD_WEB_URL` names it;
- * unset, it is {@link OPENBOT_CLOUD_WEB_URL}, or, for a build pointed at another OpenBot with
+ * Where people open this build's Phantasy Cloud in a browser. `VITE_OPENBOT_CLOUD_WEB_URL` names it;
+ * unset, it is {@link OPENBOT_CLOUD_WEB_URL}, or, for a build pointed at another Phantasy with
  * `VITE_OPENBOT_CLOUD_URL` alone, that one address, which is all a test stack has.
  */
 export function cloudWebAddress(): string {
@@ -63,20 +63,20 @@ export function cloudHost(address = cloudWebAddress()): string {
 }
 
 /** The button that signs in. */
-export const SIGN_IN_TO_CLOUD = "Sign in to OpenBot Cloud";
+export const SIGN_IN_TO_CLOUD = "Sign in to Phantasy Cloud";
 
 /** What happens when the person signs in: the browser, then straight back to this app. */
 export const CLOUD_HAND_OFF =
   "You'll sign in or create an account in your browser, then come straight back here.";
 
 /**
- * The first screen's lower half when OpenBot Cloud is picked: what it is, and the sign-in. This app
- * is OpenBot on the person's computer, connected to OpenBot Cloud, where their Bots run: the same
+ * The first screen's lower half when Phantasy Cloud is picked: what it is, and the sign-in. This app
+ * is Phantasy on the person's computer, connected to Phantasy Cloud, where their Bots run: the same
  * account, Bots and conversations as the web app. Cloud's address is built in, so there is nothing
- * to type. Signing in is the same as connecting to any OpenBot that runs elsewhere
- * (`useConnectToOpenBot` with that address): the shell checks the address, opens the person's
- * browser to sign in (OAuth with PKCE, the way a native app signs in), and shows OpenBot Cloud in
- * this window once they come back. OpenBot's own backend is not set up on this computer.
+ * to type. Signing in is the same as connecting to any Phantasy that runs elsewhere
+ * (`useConnectToPhantasy` with that address): the shell checks the address, opens the person's
+ * browser to sign in (OAuth with PKCE, the way a native app signs in), and shows Phantasy Cloud in
+ * this window once they come back. Phantasy's own backend is not set up on this computer.
  *
  * While the browser is waited on, Cancel is the only control. What went wrong is the shell's
  * sentence in the same calm notice the address screen draws, and the button says what pressing it
@@ -91,16 +91,16 @@ export function CloudSignIn({
   focus?: boolean;
 }) {
   const { phase, trouble, busy } = connecting;
-  // Where the person uses OpenBot Cloud in a browser, not the address this app calls.
+  // Where the person uses Phantasy Cloud in a browser, not the address this app calls.
   const web = cloudWebAddress();
   const host = cloudHost(web);
   useEffect(() => {
     if (focus) connecting.action.current?.focus();
   }, [focus, connecting.action]);
   return (
-    <section className="cloud-sign-in" aria-label="OpenBot Cloud">
+    <section className="cloud-sign-in" aria-label="Phantasy Cloud">
       <p className="lede">
-        This app connects to OpenBot Cloud, where your Bots run. Your account,
+        This app connects to Phantasy Cloud, where your Bots run. Your account,
         Bots and conversations are the same here and at {host}.
       </p>
       {phase === "waiting" ? (
@@ -117,7 +117,7 @@ export function CloudSignIn({
           </div>
         </>
       ) : phase === "opening" ? (
-        <StatusLine>Opening OpenBot…</StatusLine>
+        <StatusLine>Opening Phantasy…</StatusLine>
       ) : (
         <>
           {trouble && trouble.offer !== "update" && (
@@ -126,7 +126,7 @@ export function CloudSignIn({
             </div>
           )}
           {trouble?.offer === "update" ? (
-            <UpdateOpenBot said={trouble.problem.said} />
+            <UpdatePhantasy said={trouble.problem.said} />
           ) : (
             <div className="row">
               <button
@@ -149,7 +149,7 @@ export function CloudSignIn({
             </div>
           )}
           {phase === "checking" ? (
-            <StatusLine>Reaching OpenBot Cloud…</StatusLine>
+            <StatusLine>Reaching Phantasy Cloud…</StatusLine>
           ) : (
             <p className="footnote">{CLOUD_HAND_OFF}</p>
           )}

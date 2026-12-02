@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import type { UpdateReadiness } from "../../shared/desktop-updates";
 import { asProblem } from "./Problem";
-import { useUpdateOpenBotShowing } from "./UpdateOpenBot";
+import { useUpdatePhantasyShowing } from "./UpdateOpenBot";
 
 /**
  * What the shell offers. The same answer OpenBot's own page reads for its update banner, so the
@@ -55,7 +55,7 @@ export function UpdateOffer() {
   const [declined, setDeclined] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const standingBack = useUpdateOpenBotShowing();
+  const standingBack = useUpdatePhantasyShowing();
 
   useEffect(() => {
     let current = true;

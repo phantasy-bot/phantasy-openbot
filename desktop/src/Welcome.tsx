@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { BusinessBooker, type BusinessWay } from "./BusinessBooker";
 import { CloudMarks } from "./CloudMarks";
 import { CloudSignIn, cloudAddress, cloudEnabled } from "./CloudSignIn";
-import { ConnectToOpenBot, useConnectToOpenBot } from "./ConnectToOpenBot";
+import { ConnectToPhantasy, useConnectToPhantasy } from "./ConnectToOpenBot";
 import {
   EarlyDownloadsLine,
   earlyDownloadsMeasured,
@@ -17,27 +17,27 @@ import {
 import type { Problem } from "./Problem";
 import { SetupRail } from "./Sections";
 
-// The move screen draws the same marks on its OpenBot for Business row.
+// The move screen draws the same marks on its Phantasy for Business row.
 export { CloudMarks };
 
-/** What the first choice is: OpenBot, whole, on this computer. */
+/** What the first choice is: Phantasy, whole, on this computer. */
 export const SELF_CONTAINED_SUMMARY =
   "Everything runs on this computer, for trying it or personal use.";
 
-/** The way to OpenBot (Self-Contained) at the foot of the first screen, with OpenBot Cloud on. */
+/** The way to Phantasy (Self-Contained) at the foot of the first screen, with Phantasy Cloud on. */
 export const SELF_CONTAINED_ASIDE = "Want everything to run on this computer?";
 
-/** How OpenBot Cloud starts for somebody new, said wherever it is offered. Never the number of runs. */
+/** How Phantasy Cloud starts for somebody new, said wherever it is offered. Never the number of runs. */
 export const CLOUD_TRIAL = "Free usage-based trial.";
 
-/** What the second choice is: OpenBot as we run it, signed in to from here and on the web. */
+/** What the second choice is: Phantasy as we run it, signed in to from here and on the web. */
 export const CLOUD_SUMMARY = `Your Bots run in our cloud. ${CLOUD_TRIAL}`;
 
-/** OpenBot for Business: on a company's own cloud or on-prem, which books a demo. */
+/** Phantasy for Business: on a company's own cloud or on-prem, which books a demo. */
 export const BUSINESS_SUMMARY = "Your own cloud or on-prem. Book a demo.";
 
 /**
- * Where OpenBot Cloud is off in this build (`cloudEnabled`), OpenBot for Business is one card with
+ * Where Phantasy Cloud is off in this build (`cloudEnabled`), Phantasy for Business is one card with
  * its two ways to run, and either books a call (`BusinessBooker`).
  */
 type BusinessChoice = "cloud" | "own-cloud";
@@ -63,10 +63,10 @@ const BUSINESS_CHOICES: readonly {
 ];
 
 /**
- * The least a computer needs to run every part of OpenBot itself.
+ * The least a computer needs to run every part of Phantasy itself.
  *
  * From the installer's own checks: the engine needs 4 CPUs and 40 GiB of free disk
- * (`local_eval::MIN_ENGINE_CPUS`, `MIN_ENGINE_FREE_DISK_BYTES`), and OpenBot's own machine takes 6 to
+ * (`local_eval::MIN_ENGINE_CPUS`, `MIN_ENGINE_FREE_DISK_BYTES`), and Phantasy's own machine takes 6 to
  * 8 GiB of memory while 4 GiB is kept for the computer itself (`machine_size.rs`). Memory is said as
  * 16 GB, room for that plus the person's own apps, as decided with David on 13 Nov 2026.
  */
@@ -77,51 +77,51 @@ export const SELF_CONTAINED_NEEDS = [
   "40 GB of free disk space",
 ] as const;
 
-/** Where OpenBot runs: on this computer, or at an address this app connects to. */
+/** Where Phantasy runs: on this computer, or at an address this app connects to. */
 export type Hosting = "this-computer" | "connect";
 
 /**
- * Where OpenBot runs, and what that asks of this computer, before it asks for anything else.
+ * Where Phantasy runs, and what that asks of this computer, before it asks for anything else.
  *
- * First the ways to run OpenBot. OpenBot (Self-Contained) runs everything on this computer, for
- * trying it or personal use. OpenBot Cloud is the OpenBot we run, at an address built into this app
- * (`cloudAddress`): the person signs in with their OpenBot account and this window shows the same
- * account, organizations, Bots and conversations as the web app. OpenBot for Business is Self-Hosted
+ * First the ways to run Phantasy. Phantasy (Self-Contained) runs everything on this computer, for
+ * trying it or personal use. Phantasy Cloud is the Phantasy we run, at an address built into this app
+ * (`cloudAddress`): the person signs in with their Phantasy account and this window shows the same
+ * account, organizations, Bots and conversations as the web app. Phantasy for Business is Self-Hosted
  * on a company's own cloud or on-prem, and books a call with us. Then what the choice needs. For
- * Self-Contained that is what this computer needs and why, which is that every part of OpenBot runs
+ * Self-Contained that is what this computer needs and why, which is that every part of Phantasy runs
  * on it, how long setup takes, and Install, and it fits the window's default size (1000×800, less a
- * title bar) with no scrollbar. For OpenBot Cloud it is Sign in to OpenBot Cloud (`CloudSignIn`).
- * For OpenBot for Business it is the picked way's page (`BusinessBooker`): what that way means, Book a
+ * title bar) with no scrollbar. For Phantasy Cloud it is Sign in to Phantasy Cloud (`CloudSignIn`).
+ * For Phantasy for Business it is the picked way's page (`BusinessBooker`): what that way means, Book a
  * demo, and what it adds, all in the window at its default size. Book a demo opens the booking
  * calendar as a step of its own in the page.
  *
- * OpenBot Cloud shows only in a build that turns it on (`VITE_OPENBOT_CLOUD_ENABLED`, `cloudEnabled`).
- * There the screen steers to OpenBot Cloud and OpenBot for Business. They are the two rows, Cloud
- * first and picked to begin with, then the link to connect to a company's own OpenBot, then what the
- * choice shows. OpenBot (Self-Contained) is a line at the very foot of the sidebar, below all of that:
+ * Phantasy Cloud shows only in a build that turns it on (`VITE_OPENBOT_CLOUD_ENABLED`, `cloudEnabled`).
+ * There the screen steers to Phantasy Cloud and Phantasy for Business. They are the two rows, Cloud
+ * first and picked to begin with, then the link to connect to a company's own Phantasy, then what the
+ * choice shows. Phantasy (Self-Contained) is a line at the very foot of the sidebar, below all of that:
  * never picked to begin with, never the way back from anywhere. Opened, it shows what this computer
  * needs and Install there, and neither row is picked. The one exception is a setup on this computer
  * that failed: the failure is Self-Contained's to show, so it opens there. The order on screen is
  * the order for the keyboard and a screen reader.
  *
- * Otherwise the rows are OpenBot (Self-Contained) and OpenBot for Business as one card with its two
+ * Otherwise the rows are Phantasy (Self-Contained) and Phantasy for Business as one card with its two
  * ways to run, Cloud and Self-Hosted, either of which books a call; and a saved connection to Cloud's
  * address is any other saved connection.
  *
- * Connecting this app to the OpenBot a company already runs is the link under the rows ("Already
- * have OpenBot at work?"), which opens the address and Connect (`ConnectToOpenBot`). While that
- * shows, no row is picked: it is none of them. A saved connection to OpenBot Cloud whose sign-in
- * ended opens on OpenBot Cloud, to sign in again. Usage data is not said here: it is the last
+ * Connecting this app to the Phantasy a company already runs is the link under the rows ("Already
+ * have Phantasy at work?"), which opens the address and Connect (`ConnectToPhantasy`). While that
+ * shows, no row is picked: it is none of them. A saved connection to Phantasy Cloud whose sign-in
+ * ended opens on Phantasy Cloud, to sign in again. Usage data is not said here: it is the last
  * screen's choice (`UsageDataChoice`).
  *
  * The big downloads start with Install (`startDownloads`), the moment the person chooses this
- * computer, and never before: somebody who connects to an OpenBot elsewhere downloads nothing.
+ * computer, and never before: somebody who connects to an Phantasy elsewhere downloads nothing.
  * Where an installation is already on this computer they start when this screen shows. Its line
  * says how far they are (`EarlyDownloadsLine`). Once they are done it says nothing: Install is the
  * next step either way.
  *
- * On a disk too full for OpenBot, Install waits with the line that says so, and is there once the
- * download starts by itself. On Windows F it was pressable at 15 GB free: it built OpenBot's machine,
+ * On a disk too full for Phantasy, Install waits with the line that says so, and is there once the
+ * download starts by itself. On Windows F it was pressable at 15 GB free: it built Phantasy's machine,
  * then the next step stopped for space, with less free than before. Install asks the downloads it
  * starts for their look at the disk first (`earlyDownloadsMeasured`), and goes on only with room.
  */
@@ -137,16 +137,16 @@ export function Welcome({
 }: {
   hosting: Hosting;
   /**
-   * OpenBot is already set up on this computer, and the person asked from Settings to choose where
+   * Phantasy is already set up on this computer, and the person asked from Settings to choose where
    * it runs. Self-Contained's way on is Continue, which goes on with that setup; there is nothing to
    * install or download first.
    */
   resumes?: boolean;
-  /** Connecting to the OpenBot a company already runs was picked. */
+  /** Connecting to the Phantasy a company already runs was picked. */
   onConnect: () => void;
   /** This computer was picked again. May fail, when a saved connection has to be switched first. */
   onThisComputer: () => void | Promise<void>;
-  /** What is known of an OpenBot connected to before (`useConnectToOpenBot`). */
+  /** What is known of an Phantasy connected to before (`useConnectToPhantasy`). */
   saved?: {
     address?: string;
     problem?: Problem | null;
@@ -163,29 +163,29 @@ export function Welcome({
 }) {
   const cloudOn = cloudEnabled();
   const cloud = cloudAddress();
-  // The connection saved is OpenBot Cloud's: what the launch found about it is Cloud's to say.
+  // The connection saved is Phantasy Cloud's: what the launch found about it is Cloud's to say.
   const savedIsCloud =
     cloudOn &&
     Boolean(saved?.address) &&
     saved?.address?.replace(/\/+$/, "") === cloud;
-  const connecting = useConnectToOpenBot({
+  const connecting = useConnectToPhantasy({
     ...(savedIsCloud ? {} : saved),
     onThisComputer,
     screen: "connect_openbot",
   });
-  const signingIn = useConnectToOpenBot({
+  const signingIn = useConnectToPhantasy({
     address: cloud,
     ...(savedIsCloud ? { problem: saved?.problem, reopen: saved?.reopen } : {}),
     onThisComputer,
     screen: "cloud",
   });
-  // OpenBot Cloud or OpenBot for Business picked: shown whatever the app holds as the choice. With
+  // Phantasy Cloud or Phantasy for Business picked: shown whatever the app holds as the choice. With
   // Cloud on, Cloud is picked to begin with, unless setup on this computer failed and says so.
   const firstPick = cloudOn && !failure ? "cloud" : null;
   const [picked, setPicked] = useState<"cloud" | "business" | null>(() =>
     hosting === "connect" ? (savedIsCloud ? "cloud" : null) : firstPick,
   );
-  // With Cloud off, which of OpenBot for Business's two ways is picked: both book a demo.
+  // With Cloud off, which of Phantasy for Business's two ways is picked: both book a demo.
   const [businessWay, setBusinessWay] = useState<BusinessChoice | null>(null);
   // Picked by the person, not opened on: Cloud's button takes the focus.
   const [pickedNow, setPickedNow] = useState(false);
@@ -231,11 +231,11 @@ export function Welcome({
       pickThisComputer();
     }
   };
-  // Under the rows and not one of them: somebody whose company already runs OpenBot connects this
+  // Under the rows and not one of them: somebody whose company already runs Phantasy connects this
   // app to it. Gone while the address shows, since that is where it leads.
   const connectAside = shown !== "connect" && (
     <p className="tile-aside">
-      Already have OpenBot at work?{" "}
+      Already have Phantasy at work?{" "}
       <button
         type="button"
         className="text-link inline-link"
@@ -250,24 +250,24 @@ export function Welcome({
   // The page's heading: the picked way's name and its line, as the sidebar names it.
   const head =
     shown === "connect"
-      ? { name: "Already have OpenBot at work?", line: null }
+      ? { name: "Already have Phantasy at work?", line: null }
       : shown === "cloud"
-        ? { name: "OpenBot Cloud", line: CLOUD_SUMMARY }
+        ? { name: "Phantasy Cloud", line: CLOUD_SUMMARY }
         : shown === "business"
           ? // Not where it runs: the page's next line says that, for the picked way.
             {
-              name: "OpenBot for Business",
+              name: "Phantasy for Business",
               line: "For your whole team. Book a demo to see it.",
             }
-          : { name: "OpenBot (Self-Contained)", line: SELF_CONTAINED_SUMMARY };
+          : { name: "Phantasy (Self-Contained)", line: SELF_CONTAINED_SUMMARY };
   const pageHead = (
     <header className="choice-head">
       <h2>{head.name}</h2>
       {head.line && <p>{head.line}</p>}
     </header>
   );
-  // OpenBot for Business's way, as its page says it. With Cloud on, its one row is a company's own
-  // cloud or on-prem: OpenBot Cloud is the row above it.
+  // Phantasy for Business's way, as its page says it. With Cloud on, its one row is a company's own
+  // cloud or on-prem: Phantasy Cloud is the row above it.
   const way: BusinessWay =
     cloudOn || businessWay === "own-cloud" ? "self-hosted" : "cloud";
   const localChoice = (
@@ -284,7 +284,7 @@ export function Welcome({
       <HostingMark>
         <IconDeviceLaptop stroke={1.75} />
       </HostingMark>
-      <span className="tile-name">OpenBot (Self-Contained)</span>
+      <span className="tile-name">Phantasy (Self-Contained)</span>
       <span className="tile-summary">{SELF_CONTAINED_SUMMARY}</span>
     </label>
   );
@@ -292,9 +292,9 @@ export function Welcome({
     <>
       <SetupRail
         heading
-        label="Where OpenBot runs"
+        label="Where Phantasy runs"
         foot={
-          // Main's order: the way to connect to a company's OpenBot, then OpenBot
+          // Main's order: the way to connect to a company's Phantasy, then Phantasy
           // (Self-Contained) last of all, never the way back from anywhere.
           <>
             {connectAside}
@@ -305,7 +305,7 @@ export function Welcome({
         }
       >
         <fieldset className="picker hosting">
-          <legend className="sr-only">Where OpenBot runs</legend>
+          <legend className="sr-only">Where Phantasy runs</legend>
           {!cloudOn && localChoice}
           {cloudOn ? (
             <>
@@ -322,7 +322,7 @@ export function Welcome({
                 <HostingMark>
                   <IconCloud stroke={1.75} />
                 </HostingMark>
-                <span className="tile-name">OpenBot Cloud</span>
+                <span className="tile-name">Phantasy Cloud</span>
                 <span className="tile-summary">{CLOUD_SUMMARY}</span>
               </label>
               <label
@@ -340,14 +340,14 @@ export function Welcome({
                 <HostingMark>
                   <IconBuilding stroke={1.75} />
                 </HostingMark>
-                <span className="tile-name">OpenBot for Business</span>
+                <span className="tile-name">Phantasy for Business</span>
                 <span className="tile-summary">{BUSINESS_SUMMARY}</span>
                 <CloudMarks />
               </label>
               {localChoice}
             </>
           ) : (
-            /* OpenBot for Business, its two ways in one card: both book a demo. */
+            /* Phantasy for Business, its two ways in one card: both book a demo. */
             <fieldset
               className={rowClass(shown === "business", "tile-group")}
               aria-labelledby="business-name"
@@ -356,7 +356,7 @@ export function Welcome({
                 <IconBuilding stroke={1.75} />
               </HostingMark>
               <span className="tile-name" id="business-name">
-                OpenBot for Business
+                Phantasy for Business
               </span>
               <span className="tile-summary">
                 For your whole team. Book a demo to see it.
@@ -406,7 +406,7 @@ export function Welcome({
         {shown !== "business" && pageHead}
         {shown === "connect" ? (
           <div className="welcome-task">
-            <ConnectToOpenBot connecting={connecting} onBack={back} />
+            <ConnectToPhantasy connecting={connecting} onBack={back} />
           </div>
         ) : shown === "cloud" ? (
           <div className="welcome-task">
@@ -444,7 +444,7 @@ function SelfContained({
       <section className="needs" aria-labelledby="needs-heading">
         <h3 id="needs-heading">What this computer needs</h3>
         <p className="lede">
-          Every part of OpenBot runs on this computer: the app, its server and
+          Every part of Phantasy runs on this computer: the app, its server and
           database, your Bots&apos; memory, and a computer for each Bot to work
           on.
         </p>

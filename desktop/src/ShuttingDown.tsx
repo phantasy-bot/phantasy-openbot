@@ -61,7 +61,7 @@ export function useQuitStatus(catchUp: boolean): QuitStatus | null {
 }
 
 /**
- * The parts of a Quit, in order, and how long each typically takes: on Windows D stopping OpenBot
+ * The parts of a Quit, in order, and how long each typically takes: on Windows D stopping Phantasy
  * took 14 seconds and stopping its services about 12. An update let finish first takes as long as
  * what is left of it, a minute or so.
  */
@@ -82,25 +82,25 @@ export const QUIT_PARTS: { step: string; plan: Plan }[] = [
     step: "stop-openbot",
     plan: {
       milestones: {},
-      stages: [{ said: "Closing OpenBot's apps", until: 14 }],
+      stages: [{ said: "Closing Phantasy's apps", until: 14 }],
     },
   },
   {
     step: "stop-intelligence",
     plan: {
       milestones: {},
-      stages: [{ said: "Closing OpenBot's services", until: 14 }],
+      stages: [{ said: "Closing Phantasy's services", until: 14 }],
     },
   },
-  // Only when OpenBot runs on Podman and its own machine was running (`stop_own_machine`).
+  // Only when Phantasy runs on Podman and its own machine was running (`stop_own_machine`).
   {
     step: "stop-engine",
     plan: {
       milestones: {},
-      stages: [{ said: "Stopping the software OpenBot runs on", until: 10 }],
+      stages: [{ said: "Stopping the software Phantasy runs on", until: 10 }],
     },
   },
-  // Only on a Mac where OpenBot paused the person's own Podman while it ran (`own_machine`).
+  // Only on a Mac where Phantasy paused the person's own Podman while it ran (`own_machine`).
   {
     step: "start-your-podman",
     plan: {
@@ -134,7 +134,7 @@ export function quitTick(
     : { began: now, started: {}, shown: null, best: 0 };
   const legs: Leg[] = [];
   // The last part the Quit has reached. A part before it with no row was passed over (no services
-  // OpenBot created to stop), so it is not still to come.
+  // Phantasy created to stop), so it is not still to come.
   const reached = QUIT_PARTS.reduce(
     (last, { step }, at) =>
       steps.some((known) => known.step === step) ? at : last,
@@ -166,7 +166,7 @@ export function quitTick(
   next.best = Math.max(next.best, Math.min(0.99, fraction));
   return {
     clock: next,
-    said: where.said || "Closing OpenBot",
+    said: where.said || "Closing Phantasy",
     fraction: next.best,
     left: where.left === null ? null : Math.round(next.shown.left),
   };
@@ -216,26 +216,26 @@ function QuitJourney({
 /**
  * What the person sees between choosing Quit and the app closing. Nothing to press. While it runs,
  * the same journey a Start shows: what it is doing, one bar, and the time left. On Windows D it
- * showed only "Stopping OpenBot · In progress · 12s elapsed".
+ * showed only "Stopping Phantasy · In progress · 12s elapsed".
  */
 export function ShuttingDown({ status }: { status: QuitStatus | null }) {
   const steps = status?.steps ?? [];
   const failed = steps.some((step) => !step.ok);
   /*
    * The journey stays for the whole quit, with its clock kept here. It was shown only while a
-   * step ran, so in the moment between "Stopping OpenBot" finishing and its services starting to
+   * step ran, so in the moment between "Stopping Phantasy" finishing and its services starting to
    * stop it went away and came back with a new clock: on Windows F the bar went from 46% to 7% and
    * "14s so far" to "1s so far".
    */
   const clock = useRef<QuitClock | null>(null);
   const running = !failed && status !== null;
   const explanation = failed
-    ? "Part of it couldn't be stopped. OpenBot will tell you what happened the next time it opens."
-    : "OpenBot is stopping everything it runs on this computer. Then it closes.";
+    ? "Part of it couldn't be stopped. Phantasy will tell you what happened the next time it opens."
+    : "Phantasy is stopping everything it runs on this computer. Then it closes.";
   return (
     <SetupPage
       className="quit-layout"
-      heading="Shutting down OpenBot"
+      heading="Shutting down Phantasy"
       rail={
         <aside
           className="rail update-history quit-rail"
@@ -243,7 +243,7 @@ export function ShuttingDown({ status }: { status: QuitStatus | null }) {
         >
           <Lockup />
           <header>
-            <h1 className="rail-title">Shutting down OpenBot</h1>
+            <h1 className="rail-title">Shutting down Phantasy</h1>
             <p className="update-scope">On this computer</p>
           </header>
           <SetupProgress
@@ -252,7 +252,7 @@ export function ShuttingDown({ status }: { status: QuitStatus | null }) {
             showElapsed={false}
             quiet
           />
-          <div className="rail-foot">OpenBot (Self-Contained)</div>
+          <div className="rail-foot">Phantasy (Self-Contained)</div>
         </aside>
       }
       footer={

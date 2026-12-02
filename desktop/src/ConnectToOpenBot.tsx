@@ -7,7 +7,7 @@ import { type ConnectScreen, recordSetupEvent } from "./telemetry";
 import {
   APP_TOO_OLD,
   APP_TOO_OLD_SECURITY,
-  UpdateOpenBot,
+  UpdatePhantasy,
 } from "./UpdateOpenBot";
 
 /**
@@ -16,8 +16,8 @@ import {
  *
  * `field`: the address is what to fix, so the sentence sits under the field and the field has the
  * focus. `sign-in` and `retry`: the screen's one button says Sign in again or Try again. `browser`:
- * this app can't connect to that OpenBot, and a link opens it in the browser. `update`: this app is
- * too old for that OpenBot, and the way on is this app's own update. A kind this app does not know
+ * this app can't connect to that Phantasy, and a link opens it in the browser. `update`: this app is
+ * too old for that Phantasy, and the way on is this app's own update. A kind this app does not know
  * is offered Try again.
  */
 type Offer = "field" | "retry" | "sign-in" | "browser" | "update";
@@ -54,16 +54,16 @@ type Phase = "idle" | "checking" | "waiting" | "opening" | "leaving";
 /** What went wrong, and what the screen offers for it. `null` offers nothing of its own. */
 type Trouble = { problem: Problem; offer: Offer | null };
 
-export type Connecting = ReturnType<typeof useConnectToOpenBot>;
+export type Connecting = ReturnType<typeof useConnectToPhantasy>;
 
 /**
- * Connecting this app to an OpenBot that runs elsewhere: the address, the sign-in in the person's
- * browser, and what went wrong. Held by the first screen, above the choice of where OpenBot runs,
+ * Connecting this app to an Phantasy that runs elsewhere: the address, the sign-in in the person's
+ * browser, and what went wrong. Held by the first screen, above the choice of where Phantasy runs,
  * so an address typed is still there after a look at the other choice.
  *
- * The shell does the work. `check_openbot_address` says whether there is an OpenBot this app can
+ * The shell does the work. `check_openbot_address` says whether there is an Phantasy this app can
  * connect to at the address, and gives it back as it understood it. `connect_to_openbot` opens the
- * browser, waits for the sign-in and then shows that OpenBot in this window. Nothing is installed
+ * browser, waits for the sign-in and then shows that Phantasy in this window. Nothing is installed
  * or started on this computer.
  *
  * `screen` names the screen in usage data: a go at connecting says `started` when the person
@@ -72,7 +72,7 @@ export type Connecting = ReturnType<typeof useConnectToOpenBot>;
  * Opening again with the sign-in this computer already has (`reopen`) says nothing, and a go left
  * behind by leaving the screen says nothing when it ends.
  */
-export function useConnectToOpenBot({
+export function useConnectToPhantasy({
   address: remembered = "",
   problem: found = null,
   reopen,
@@ -81,14 +81,14 @@ export function useConnectToOpenBot({
 }: {
   /** The address connected to before, when there is one. */
   address?: string;
-  /** What the launch found: a sign-in that ended, or an OpenBot it could not open. */
+  /** What the launch found: a sign-in that ended, or an Phantasy it could not open. */
   problem?: Problem | null;
   /**
-   * Opens OpenBot with the sign-in this computer already has. Given when the launch tried that and
+   * Opens Phantasy with the sign-in this computer already has. Given when the launch tried that and
    * it failed: Try again does it again, without a new sign-in, while the address is the same.
    */
   reopen?: () => Promise<void>;
-  /** Back to OpenBot on this computer. May fail, when a saved connection has to be switched. */
+  /** Back to Phantasy on this computer. May fail, when a saved connection has to be switched. */
   onThisComputer: () => void | Promise<void>;
   /** The screen this connection is made on, for usage data. */
   screen?: ConnectScreen;
@@ -173,7 +173,7 @@ export function useConnectToOpenBot({
       waiting.current = true;
       await invoke("connect_to_openbot", {
         address: checked.address,
-        // The shell counts a connection that worked, since this page has gone to OpenBot by
+        // The shell counts a connection that worked, since this page has gone to Phantasy by
         // the time it answers: which screen asked, and how long since the button was pressed.
         ...(screen && startedAt.current !== null
           ? {
@@ -184,7 +184,7 @@ export function useConnectToOpenBot({
       });
       if (!current()) return;
       waiting.current = false;
-      // Signed in: the shell is showing that OpenBot in this window, and has counted it.
+      // Signed in: the shell is showing that Phantasy in this window, and has counted it.
       startedAt.current = null;
       setPhase("opening");
     } catch (error) {
@@ -247,26 +247,26 @@ export function useConnectToOpenBot({
   };
 }
 
-/** The address field's label, in the person's words: where their company's OpenBot is. */
-export const ADDRESS_LABEL = "Your company's OpenBot address";
+/** The address field's label, in the person's words: where their company's Phantasy is. */
+export const ADDRESS_LABEL = "Your company's Phantasy address";
 
 /** Who has the address. */
 export const ADDRESS_HELP =
-  "Ask your IT team or whoever set up OpenBot at your company for this address.";
+  "Ask your IT team or whoever set up Phantasy at your company for this address.";
 
 /** What Connect does next: the browser, then straight back to this app. */
 export const CONNECT_HAND_OFF =
   "You'll sign in to it in your browser, then come straight back here.";
 
 /**
- * The first screen's lower half when OpenBot runs elsewhere: one field for its address, what
+ * The first screen's lower half when Phantasy runs elsewhere: one field for its address, what
  * happens next, and Connect. While the browser is waited on, Cancel is the only control.
  *
- * Back goes back to the choice of where OpenBot runs, leaving any saved connection
+ * Back goes back to the choice of where Phantasy runs, leaving any saved connection
  * (`connecting.leave`). Every choice there uses this app on this computer, so it is Back, not a way
- * to "use OpenBot on this computer". `onBack` is the screen's own way back, where it has one.
+ * to "use Phantasy on this computer". `onBack` is the screen's own way back, where it has one.
  */
-export function ConnectToOpenBot({
+export function ConnectToPhantasy({
   connecting,
   onBack,
 }: {
@@ -336,7 +336,7 @@ export function ConnectToOpenBot({
           </div>
         </>
       ) : phase === "opening" ? (
-        <StatusLine>Opening OpenBot…</StatusLine>
+        <StatusLine>Opening Phantasy…</StatusLine>
       ) : (
         <>
           <p id={`${id}-next`} className="footnote">
@@ -345,11 +345,11 @@ export function ConnectToOpenBot({
           {trouble && !underField && trouble.offer !== "update" && (
             <Trouble trouble={trouble} />
           )}
-          {/* This app is too old for that OpenBot: its own update is the way on, and Connect
+          {/* This app is too old for that Phantasy: its own update is the way on, and Connect
               comes back once the address is another. The update draws the notice, so a build
               that never updates itself says so in it. */}
           {trouble?.offer === "update" ? (
-            <UpdateOpenBot said={trouble.problem.said} />
+            <UpdatePhantasy said={trouble.problem.said} />
           ) : (
             <div className="row">
               <button
@@ -393,8 +393,8 @@ export function ConnectToOpenBot({
 /**
  * The sentence, in a calm notice: the card that waits on the person. A connection that didn't work
  * is not a failed install, so it is not drawn as one: no failure heading and no troubleshooting
- * logs, which are about OpenBot on this computer. The way on is the screen's button, or the link
- * beside it when that OpenBot can only be opened in the browser.
+ * logs, which are about Phantasy on this computer. The way on is the screen's button, or the link
+ * beside it when that Phantasy can only be opened in the browser.
  */
 function Trouble({ trouble }: { trouble: Trouble }) {
   return (

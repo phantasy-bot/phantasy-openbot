@@ -94,7 +94,7 @@ type AlreadyConfigured = {
     stack: string;
     ownership: "created" | "shared";
     phase: string;
-    /** OpenBot holds the key `local connect` gave it for this stack. */
+    /** Phantasy holds the key `local connect` gave it for this stack. */
     connected?: boolean;
   };
 };
@@ -132,7 +132,7 @@ function comeForward(why: string) {
  */
 /** The restart screen's words when setup found that only a Windows restart lets it carry on. */
 const SETUP_NEEDS_RESTART =
-  "Windows needs to restart to finish setting up the software OpenBot runs on. OpenBot opens again after you sign back in.";
+  "Windows needs to restart to finish setting up the software Phantasy runs on. Phantasy opens again after you sign back in.";
 
 /** What the window says while Windows's own servicing holds the Windows check. */
 const WINDOWS_BUSY =
@@ -142,7 +142,7 @@ export function App() {
   return <Setup />;
 }
 
-/** Where OpenBot runs, as the shell has it saved (`connection`). */
+/** Where Phantasy runs, as the shell has it saved (`connection`). */
 type Connection = {
   mode: "local" | "connected";
   address: string | null;
@@ -156,13 +156,13 @@ type ConnectionNotice = { kind: string; message: string | null };
 type Launch =
   | { at: "asking" }
   /**
-   * OpenBot on this computer: setup as it has always been. `choose`: the person asked from
-   * Settings to choose where OpenBot runs, so the first screen shows before anything starts.
+   * Phantasy on this computer: setup as it has always been. `choose`: the person asked from
+   * Settings to choose where Phantasy runs, so the first screen shows before anything starts.
    */
   | { at: "local"; address: string; choose: boolean }
-  /** Signed in to an OpenBot that runs elsewhere, which the shell is opening. */
+  /** Signed in to an Phantasy that runs elsewhere, which the shell is opening. */
   | { at: "opening" }
-  /** The first screen with that OpenBot's address, to sign in to it again or choose otherwise. */
+  /** The first screen with that Phantasy's address, to sign in to it again or choose otherwise. */
   | {
       at: "connect";
       address: string;
@@ -171,12 +171,12 @@ type Launch =
     };
 
 /**
- * Asks where OpenBot runs before anything else. On this computer, setup carries on exactly as it
- * did (`LocalSetup`). Connected to an OpenBot that runs elsewhere, none of that is mounted, so
+ * Asks where Phantasy runs before anything else. On this computer, setup carries on exactly as it
+ * did (`LocalSetup`). Connected to an Phantasy that runs elsewhere, none of that is mounted, so
  * nothing about an install on this computer is asked for, downloaded or started: the shell opens
- * that OpenBot, or the first screen shows its address to sign in to again.
+ * that Phantasy, or the first screen shows its address to sign in to again.
  *
- * A shell from before this choice does not know `connection`: that is OpenBot on this computer.
+ * A shell from before this choice does not know `connection`: that is Phantasy on this computer.
  */
 function Setup() {
   const [launch, setLaunch] = useState<Launch>({ at: "asking" });
@@ -191,7 +191,7 @@ function Setup() {
         const found = await invoke<Connection>("connection").catch(() => null);
         if (!alive.current) return;
         const address = found?.address ?? "";
-        // An older shell knows neither question: OpenBot on this computer, with nothing to say.
+        // An older shell knows neither question: Phantasy on this computer, with nothing to say.
         if (!found) {
           setLaunch({ at: "local", address, choose: false });
           return;
@@ -272,17 +272,17 @@ function Setup() {
   }
   return (
     <SetupPage
-      heading="Getting OpenBot ready"
+      heading="Getting Phantasy ready"
       className="launch-layout"
       rail={
         <aside className="rail" aria-label="Startup">
           <Lockup />
-          <h1 className="rail-title">Getting OpenBot ready</h1>
+          <h1 className="rail-title">Getting Phantasy ready</h1>
         </aside>
       }
     >
       {launch.at === "opening" ? (
-        <StatusLine>Opening OpenBot…</StatusLine>
+        <StatusLine>Opening Phantasy…</StatusLine>
       ) : (
         <p className="lede" role="status">
           Checking your saved setup…
@@ -293,8 +293,8 @@ function Setup() {
 }
 
 /**
- * Setup of OpenBot on this computer. `address`: an OpenBot connected to before, if any. `choose`:
- * open at the first screen, the choice of where OpenBot runs, whatever is already installed.
+ * Setup of Phantasy on this computer. `address`: an Phantasy connected to before, if any. `choose`:
+ * open at the first screen, the choice of where Phantasy runs, whatever is already installed.
  */
 function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   /*
@@ -332,7 +332,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   /*
    * The model as of the latest choice, without waiting for a render.
    *
-   * Local Intelligence starts OpenBot from its own sequence, a tick after the go-ahead. A choice
+   * Local Intelligence starts Phantasy from its own sequence, a tick after the go-ahead. A choice
    * made by a click has rendered by then; one made from an effect (a sign-in that finished and moved
    * on by itself) may not have, and Start ran with the model from before it: null.
    */
@@ -347,22 +347,22 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   const [stopping, setStopping] = useState(false);
   const [showing, setShowing] = useState(false);
   /*
-   * The move to OpenBot Cloud, offered to a person who never answered, or asked for from Settings.
-   * Asked once per page; shown, it takes the window until the person keeps OpenBot here or moves
+   * The move to Phantasy Cloud, offered to a person who never answered, or asked for from Settings.
+   * Asked once per page; shown, it takes the window until the person keeps Phantasy here or moves
    * (`MoveToCloud`).
    *
-   * A launch that would start OpenBot asks it first, before anything starts or updates: OpenBot
-   * Cloud is the default, and a dogfooding report had three minutes of "Updating OpenBot
-   * (Self-Contained)" before the question. What moves is read from the OpenBot here, so it starts
-   * (and updates) only once the person picks OpenBot Cloud, under the move's own screen
+   * A launch that would start Phantasy asks it first, before anything starts or updates: Phantasy
+   * Cloud is the default, and a dogfooding report had three minutes of "Updating Phantasy
+   * (Self-Contained)" before the question. What moves is read from the Phantasy here, so it starts
+   * (and updates) only once the person picks Phantasy Cloud, under the move's own screen
    * (`moveHere`). Keep starts it as this launch would have. Otherwise it is asked where this window
-   * would hand itself to the OpenBot running here.
+   * would hand itself to the Phantasy running here.
    */
   const moveAsked = useRef<Promise<MoveOffer | null> | null>(null);
   const [moveShown, setMoveShown] = useState<MoveOffer | null>(null);
-  // The OpenBot here, when the move was offered before it started. Unset: offered over it running.
+  // The Phantasy here, when the move was offered before it started. Unset: offered over it running.
   const [moveHere, setMoveHere] = useState<MoveHere | undefined>(undefined);
-  // This Start is the move's: once OpenBot is up, the move's screens stay, and it doesn't show.
+  // This Start is the move's: once Phantasy is up, the move's screens stay, and it doesn't show.
   const startingForMove = useRef(false);
   // Start could not move the deployment to this app's release, and started the one it had.
   const [releaseNotice, setReleaseNotice] = useState<Problem | null>(null);
@@ -394,7 +394,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   const installationReady =
     preparation?.key === installationKey && preparation.status === "complete";
   /*
-   * A first run sets Intelligence up alongside the OpenBot install, not after it: from the moment
+   * A first run sets Intelligence up alongside the Phantasy install, not after it: from the moment
    * the install reports the container engine ready (Intelligence runs on the same Docker, and the
    * install is what starts or installs it), or at once when the install is already done. Queued by
    * the CopilotKit account step, which runs first.
@@ -415,16 +415,16 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   const returningToInstallation = savedLaunch.current === installationKey;
   const [running, setRunning] = useState(false);
   /*
-   * A Start that sent the window to OpenBot (`handover.ts`): Starting stays on screen, as it was,
-   * until OpenBot's page replaces it. `returning` is the screen it was: a first run's Finishing setup
-   * or a return's Starting OpenBot, decided before this Start recorded the installation as launched.
+   * A Start that sent the window to Phantasy (`handover.ts`): Starting stays on screen, as it was,
+   * until Phantasy's page replaces it. `returning` is the screen it was: a first run's Finishing setup
+   * or a return's Starting Phantasy, decided before this Start recorded the installation as launched.
    */
   const [handingOver, setHandingOver] = useState<{ returning: boolean } | null>(
     null,
   );
-  // A first run's Start is done: Finishing setup says OpenBot is ready, and waits for Open OpenBot.
+  // A first run's Start is done: Finishing setup says Phantasy is ready, and waits for Open Phantasy.
   const [readyToOpen, setReadyToOpen] = useState(false);
-  // Only while OpenBot is up: once it stops, there is nothing ready to open.
+  // Only while Phantasy is up: once it stops, there is nothing ready to open.
   useEffect(() => {
     if (!running) setReadyToOpen(false);
   }, [running]);
@@ -446,10 +446,10 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   /*
    * The big downloads (`early_downloads.rs`), which download only what this computer's install
    * will need, once per run of the app, after a look at the free disk. They start once the person
-   * has chosen this computer. With nothing of OpenBot on it that is Install with Self-hosted
+   * has chosen this computer. With nothing of Phantasy on it that is Install with Self-hosted
    * picked, the first thing Install does: Self-hosted is picked to begin with, so the first screen
    * alone is no choice. Seen on a clean Windows machine: they started with the first screen, and
-   * somebody who only connects to their company's OpenBot downloaded about 2 GB for nothing.
+   * somebody who only connects to their company's Phantasy downloaded about 2 GB for nothing.
    */
   const startEarlyDownloads = useCallback(async () => {
     if (!root.trim()) return;
@@ -464,7 +464,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
    */
   const onFirstScreen = visibleSetupStep === "welcome" && !choosing;
   useEffect(() => {
-    // Nothing of OpenBot here and nothing chosen yet (`windowsUnchecked`): Install starts them.
+    // Nothing of Phantasy here and nothing chosen yet (`windowsUnchecked`): Install starts them.
     if (!onFirstScreen || windowsUnchecked.current) return;
     void startEarlyDownloads();
   }, [onFirstScreen, startEarlyDownloads]);
@@ -506,7 +506,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     }
   }, []);
   const [reinstall, setReinstall] = useState(false);
-  // A local Intelligence stack OpenBot could not stop. Shown, but it never holds a start.
+  // A local Intelligence stack Phantasy could not stop. Shown, but it never holds a start.
   const [intelligenceNotice, setIntelligenceNotice] = useState<Problem | null>(
     null,
   );
@@ -528,18 +528,18 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       setLocalStack(stack);
       if (connected) setLocalConnected(true);
     },
-    // Start fresh after the backend was lost: nothing recorded is OpenBot's until setup records anew.
+    // Start fresh after the backend was lost: nothing recorded is Phantasy's until setup records anew.
     onForgotten: () => {
       setLocalStack(null);
       setLocalConnected(false);
     },
-    // And OpenBot's own software is installed again before it sets up (`installAfresh`).
+    // And Phantasy's own software is installed again before it sets up (`installAfresh`).
     installAgain: () => installAfresh(),
   });
   /*
    * Every notice about the last quit or stop is about that run: what stopped it (`last_failure` at
-   * launch, such as "OpenBot had trouble shutting down last time.") and the services it left
-   * running ("When OpenBot last quit, some of its services didn't stop."). Once Start runs, they
+   * launch, such as "Phantasy had trouble shutting down last time.") and the services it left
+   * running ("When Phantasy last quit, some of its services didn't stop."). Once Start runs, they
    * go: a Start that then stops says why in its own row. Kept, they read as the reason this run
    * stopped, through Start and every Retry. Stop still asks those services to stop, and says so
    * again if they don't.
@@ -553,7 +553,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     launchNotice.current = null;
     setRecoveryFailure((current) => (current === notice ? null : current));
   }, [local.running]);
-  // The engine's wake found that only a Windows restart fixes OpenBot's machine: the restart
+  // The engine's wake found that only a Windows restart fixes Phantasy's machine: the restart
   // screen, not a Retry that can't work.
   useEffect(() => {
     if (local.problem?.restart_windows) {
@@ -562,7 +562,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     }
   }, [local.problem]);
   /*
-   * Whether this Start updates OpenBot itself, asked once the back end is waited on, so the Start
+   * Whether this Start updates Phantasy itself, asked once the back end is waited on, so the Start
    * journey counts the update from the start rather than learning of it when it begins: on Windows
    * D the time left said "About a minute", then "About 2", then "About 3". Start uses this answer.
    */
@@ -581,7 +581,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     releaseDueAsked.current = { root: at, answer };
     void answer.then((due) => setReleaseDue(Boolean(due)));
   }, [local.running, local.at, root]);
-  // A recorded stack: the OpenBot app's page may offer its dashboard (intelligence_bridge.rs).
+  // A recorded stack: the Phantasy app's page may offer its dashboard (intelligence_bridge.rs).
   const intelligenceOffered = localStack !== null;
   // What the shell was last told. Starts hidden, so nothing is said before a stack is recorded.
   const offeredToMenus = useRef({ root: "", offered: false });
@@ -592,7 +592,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     offeredToMenus.current = { root, offered: intelligenceOffered };
     offerLocalIntelligence(root, intelligenceOffered).catch(() => {});
   }, [root, intelligenceOffered]);
-  // Stop OpenBot was chosen in this window: nothing local starts again on its own.
+  // Stop Phantasy was chosen in this window: nothing local starts again on its own.
   const stoppedByChoice = useRef(false);
   const credentialContext = useRef([root, model, harness, step]);
   useEffect(() => {
@@ -609,11 +609,11 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   const [windowsBusy, setWindowsBusy] = useState(false);
 
   /*
-   * What this computer needs before OpenBot can run on it, which on Windows is WSL, a Windows
+   * What this computer needs before Phantasy can run on it, which on Windows is WSL, a Windows
    * feature or a restart: looked at, and its screen shown, which then sets about it by itself
    * (`WindowsBlocker`). Only ever for a person who has chosen this computer. Seen on a clean
    * Windows machine: this ran at launch, before the choice, and somebody who only wanted to
-   * connect to their company's OpenBot had WSL turned on and a restart asked for first.
+   * connect to their company's Phantasy had WSL turned on and a restart asked for first.
    *
    * Answers what is in the way, nothing, or that it could not tell (said on its own screen).
    */
@@ -644,7 +644,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       setWindowsBusy(false);
     }
   }, []);
-  // Nothing of OpenBot is on this computer and the person has not chosen it yet: Install asks.
+  // Nothing of Phantasy is on this computer and the person has not chosen it yet: Install asks.
   const windowsUnchecked = useRef(false);
   const [checkingWindows, setCheckingWindows] = useState(false);
   // A launch after the restart Windows needed, with Windows ready: the install asked for goes on.
@@ -712,7 +712,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           setAlreadyHeld({ ...configured.values, saved: configured.saved });
         }
         /*
-         * Whether the person has chosen this computer: OpenBot is installed on it, or a restart
+         * Whether the person has chosen this computer: Phantasy is installed on it, or a restart
          * for it is owed, or an earlier run's Install found Windows not ready. Then Windows is
          * looked at now, as it always was. Otherwise nothing is, until Install.
          */
@@ -754,7 +754,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             ? recordedModel({ ...configured.values, saved: configured.saved })
             : null;
         /*
-         * Settings' Change on the AI model row stopped OpenBot to come here: open at the AI screen,
+         * Settings' Change on the AI model row stopped Phantasy to come here: open at the AI screen,
          * as this window's own Change AI connection does. Asked every load, and answered once.
          */
         const changeAiConnection = await invoke<boolean>(
@@ -790,7 +790,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             /*
              * Up, and needing a newer version of this app: the shell holds it as this session's
              * and does not show it. It is running, so the window says so as when Start finds the
-             * same (Update OpenBot, with Show OpenBot and Stop OpenBot), never that it stopped.
+             * same (Update Phantasy, with Show Phantasy and Stop Phantasy), never that it stopped.
              */
             if (!appTooOld(asProblem(error))) throw error;
             setRunning(true);
@@ -801,9 +801,9 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           return;
         }
         /*
-         * Set up and started here before, and able to start again: the move to OpenBot Cloud, when
+         * Set up and started here before, and able to start again: the move to Phantasy Cloud, when
          * it is due, is asked now, before anything starts or updates. Whether this launch then
-         * starts OpenBot by itself is decided below as ever, and waits for the answer (`localAuto`).
+         * starts Phantasy by itself is decided below as ever, and waits for the answer (`localAuto`).
          */
         if (
           canResume &&
@@ -816,7 +816,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           const offer = await moveAsked.current;
           if (!active) return;
           if (moveOffered(offer)) {
-            // Once per page: from here the person keeps OpenBot here or moves.
+            // Once per page: from here the person keeps Phantasy here or moves.
             moveAsked.current = Promise.resolve(null);
             setMoveHere({ at: "stopped" });
             setMoveShown(offer);
@@ -875,7 +875,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         step: "engine",
         ok: true,
         running: true,
-        detail: "Checking the software OpenBot needs.",
+        detail: "Checking the software Phantasy needs.",
       },
     ]);
     setPreparation({ key: installationKey, status: "preparing" });
@@ -925,9 +925,9 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
    * the AI provider screen rather than after it.
    *
    * Always asked of the native side, even for an installation recorded as complete: it keeps a
-   * finished install of the same Bot ("OpenBot is already installed."), but only once it has the
+   * finished install of the same Bot ("Phantasy is already installed."), but only once it has the
    * engine answering. On Windows a recorded install whose Podman had gone was skipped here, and the
-   * account step waited forever for OpenBot's own machine, which nothing was making.
+   * account step waited forever for Phantasy's own machine, which nothing was making.
    */
   const localInstall = useRef<Promise<boolean> | null>(null);
   function beginLocalInstall(): Promise<boolean> {
@@ -991,9 +991,9 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /**
-   * Starts OpenBot against a ready Intelligence.
+   * Starts Phantasy against a ready Intelligence.
    *
-   * `started` only when OpenBot started. `deferred` when it has to be installed first: the window
+   * `started` only when Phantasy started. `deferred` when it has to be installed first: the window
    * goes to the install, and Start is asked for again after it. `failed` for anything else.
    */
   async function start(
@@ -1004,15 +1004,15 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       setStep("install");
       return "deferred";
     }
-    // OpenBot starts only from a stack its CLI reports ready and licensed.
+    // Phantasy starts only from a stack its CLI reports ready and licensed.
     if (!intelligence) {
       setStep("connect");
       return "deferred";
     }
     setBusy(true);
     setFailure(null);
-    // Why the last Start stopped is not this one's: kept, it stayed under Starting OpenBot through
-    // a Retry until OpenBot opened. This Start says its own reason if it stops too.
+    // Why the last Start stopped is not this one's: kept, it stayed under Starting Phantasy through
+    // a Retry until Phantasy opened. This Start says its own reason if it stops too.
     setRecoveryFailure(null);
     setReleaseNotice(null);
     setBackEndNotice(null);
@@ -1020,7 +1020,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     try {
       const startWith = {
         root: root.trim(),
-        // The key `local connect` gave OpenBot is in the vault; Start takes it from there.
+        // The key `local connect` gave Phantasy is in the vault; Start takes it from there.
         apiUrl: intelligence.apiUrl,
         gatewayWsUrl: intelligence.gatewayWsUrl,
         // The whole answer from the model screen, so the Rust side decides which keys that
@@ -1056,10 +1056,10 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       // Not settled when it hands over: Starting stays on screen as it was, its last row running.
       if (noticed) setSteps((current) => settleProgress(current));
       /*
-       * A first run's Finishing setup stays until the person presses Open OpenBot: it holds the
+       * A first run's Finishing setup stays until the person presses Open Phantasy: it holds the
        * usage-data choice, and on a Mac the stack came up about 10 seconds after the screen did,
        * too soon to read the choice or change it. A return (an update over an installation
-       * included) still opens OpenBot by itself.
+       * included) still opens Phantasy by itself.
        */
       const waitForOpen = !returnedTo && !noticed && !startingForMove.current;
       if (waitForOpen) {
@@ -1070,11 +1070,11 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       setRecoveryFailure(null);
       startedAfterReinstall.current = false;
       // Recorded first, so a later Start of this installation reads as a return, which opens
-      // OpenBot the moment the stack is up.
+      // Phantasy the moment the stack is up.
       savedLaunch.current = installationKey;
       setStep("connect");
       setRefreshIntelligence(false);
-      // An upgrade that did not happen is said on the running screen first; Show OpenBot hands over.
+      // An upgrade that did not happen is said on the running screen first; Show Phantasy hands over.
       // So is a back end that runs the release it had because its own update did not finish.
       if (noticed) {
         // The notice says what the rows would: it is the one thing on the screen.
@@ -1084,15 +1084,15 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         if (startingForMove.current) setMoveHere({ at: "up" });
         return "started";
       }
-      // Started for the move: its screens stay, and read what moves from the OpenBot now up.
+      // Started for the move: its screens stay, and read what moves from the Phantasy now up.
       if (startingForMove.current) {
         setSteps((current) => settleProgress(current));
         setMoveHere({ at: "up" });
         return "started";
       }
-      // Finishing setup shows OpenBot is ready, with Open OpenBot (`openWhenReady`).
+      // Finishing setup shows Phantasy is ready, with Open Phantasy (`openWhenReady`).
       if (waitForOpen) return "started";
-      // Straight from Starting to OpenBot, after an update as after any Start.
+      // Straight from Starting to Phantasy, after an update as after any Start.
       return (await handOverStarted(returnedTo)) ? "opening" : "started";
     } catch (error) {
       setHandingOver(null);
@@ -1100,7 +1100,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       // Said on the move's screen, with Try again, and Keep carries on here as it would have.
       if (startingForMove.current)
         setMoveHere({ at: "failed", problem: asProblem(error) });
-      // Refused until OpenBot is installed again, which the window now does by itself and then
+      // Refused until Phantasy is installed again, which the window now does by itself and then
       // starts. Only once: refused again straight after that install, it is a failure.
       return asProblem(error).connection === "installation" &&
         !startedAfterReinstall.current
@@ -1114,10 +1114,10 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /*
-   * Start fresh after the backend was lost installs OpenBot's own software first, on the screen the
-   * person is on, before setup and Start carry on. On box I the backend went with OpenBot's machine,
-   * and the machine made again had none of OpenBot's software: Start was refused after setup, and
-   * the window went back from Starting OpenBot to Installing OpenBot. Installed with the Bot this
+   * Start fresh after the backend was lost installs Phantasy's own software first, on the screen the
+   * person is on, before setup and Start carry on. On box I the backend went with Phantasy's machine,
+   * and the machine made again had none of Phantasy's software: Start was refused after setup, and
+   * the window went back from Starting Phantasy to Installing Phantasy. Installed with the Bot this
    * installation runs, so it is still the installation the person returns to. Already there, the
    * install says so and is done at once.
    */
@@ -1141,7 +1141,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     />
   );
 
-  // OpenBot's own updates. The installation follows the app: Start upgrades it to the app's release.
+  // Phantasy's own updates. The installation follows the app: Start upgrades it to the app's release.
   const appUpdates = <CheckForUpdates />;
 
   /** The leftovers go first, then Start carries on: starting fresh is one choice, not two. */
@@ -1168,7 +1168,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     local.retry();
   }
 
-  /** The model chosen can start OpenBot: a saved one must be complete enough to use. */
+  /** The model chosen can start Phantasy: a saved one must be complete enough to use. */
   function modelCanStart(choice = model) {
     if (!choice) return false;
     if (!choice.saved) return true;
@@ -1190,7 +1190,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     return choice.login === "plan" || choice.login === "api-key";
   }
 
-  /** True when OpenBot stopped, even if the local Intelligence stack it started did not. */
+  /** True when Phantasy stopped, even if the local Intelligence stack it started did not. */
   async function stopStack(): Promise<boolean> {
     try {
       await invoke("stop_stack", { root });
@@ -1228,10 +1228,10 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /**
-   * From the screen a Start was on to OpenBot: that screen stays, as it was, in place of the
-   * running screen, which shows only if this page is still here once OpenBot's page had time to
-   * replace it (`handover.ts`). False when the move to OpenBot Cloud is offered first, over the
-   * running OpenBot.
+   * From the screen a Start was on to Phantasy: that screen stays, as it was, in place of the
+   * running screen, which shows only if this page is still here once Phantasy's page had time to
+   * replace it (`handover.ts`). False when the move to Phantasy Cloud is offered first, over the
+   * running Phantasy.
    */
   async function handOverStarted(returnedTo: boolean): Promise<boolean> {
     setHandingOver({ returning: returnedTo });
@@ -1250,7 +1250,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /**
-   * Open OpenBot on a first run's Finishing setup, once OpenBot is up. Usage data is whatever the
+   * Open Phantasy on a first run's Finishing setup, once Phantasy is up. Usage data is whatever the
    * checkbox above it says by then: the box saves each change as it is made. A handover that fails
    * stays on this screen, with the failure and the button to try again.
    */
@@ -1268,7 +1268,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     }
   }
 
-  async function showOpenBot() {
+  async function showPhantasy() {
     setShowing(true);
     try {
       await handOver();
@@ -1280,18 +1280,18 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /**
-   * The window to the OpenBot running here (`show_openbot`), unless the move to OpenBot Cloud is
+   * The window to the Phantasy running here (`show_openbot`), unless the move to Phantasy Cloud is
    * offered first: then its screens show instead, and this answers false. The shell is told whether
-   * this build offers OpenBot Cloud, and says the move is due only where it does.
+   * this build offers Phantasy Cloud, and says the move is due only where it does.
    *
-   * Setup fades out to the window's ground first, and OpenBot's page fades up from it
+   * Setup fades out to the window's ground first, and Phantasy's page fades up from it
    * (`leaveFor`); a `show_openbot` that fails brings setup back at once, with the failure.
    */
   async function handOver(): Promise<boolean> {
     moveAsked.current ??= askMoveOffer(cloudEnabled());
     const offer = await moveAsked.current;
     if (moveOffered(offer)) {
-      // Once per page: from here the person keeps OpenBot here or moves.
+      // Once per page: from here the person keeps Phantasy here or moves.
       moveAsked.current = Promise.resolve(null);
       setMoveShown(offer);
       return false;
@@ -1301,18 +1301,18 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /**
-   * Keep OpenBot on this computer, from the move's screens: recorded by them, then shown. Offered
-   * before OpenBot started, it starts as this launch would have, its update included (`localAuto`),
-   * and one already starting for the move carries on and opens OpenBot as any Start does.
+   * Keep Phantasy on this computer, from the move's screens: recorded by them, then shown. Offered
+   * before Phantasy started, it starts as this launch would have, its update included (`localAuto`),
+   * and one already starting for the move carries on and opens Phantasy as any Start does.
    */
   async function keepHere() {
     startingForMove.current = false;
     setMoveShown(null);
     setMoveHere(undefined);
-    if (running) await showOpenBot();
+    if (running) await showPhantasy();
   }
 
-  /** OpenBot Cloud picked over an OpenBot not yet started: it starts for the move to read it. */
+  /** Phantasy Cloud picked over an Phantasy not yet started: it starts for the move to read it. */
   function getReadyToMove() {
     startingForMove.current = true;
     setMoveHere({ at: "starting" });
@@ -1323,7 +1323,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     else local.start();
   }
 
-  // The start for the move stopped before OpenBot's own (the backend, or this computer): said on
+  // The start for the move stopped before Phantasy's own (the backend, or this computer): said on
   // the move's screen, as Start's own failure is.
   useEffect(() => {
     if (!startingForMove.current || !local.stopped) return;
@@ -1334,7 +1334,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         : {
             at: "failed",
             problem: local.problem ?? {
-              said: local.blocked?.said ?? "OpenBot didn't start. Try again.",
+              said: local.blocked?.said ?? "Phantasy didn't start. Try again.",
             },
           },
     );
@@ -1342,14 +1342,14 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
 
   /*
    * Starts local Intelligence without a click: a recorded stack on a first run that was not
-   * interrupted, or a connected one on relaunch with auto-start on. Never after Stop OpenBot. And a
+   * interrupted, or a connected one on relaunch with auto-start on. Never after Stop Phantasy. And a
    * Start that waited for the install it asked for, which is carrying on, not starting anew.
    */
   const localAuto =
     !checkingResume &&
     !running &&
     !choosing &&
-    // The move to OpenBot Cloud is answered first: nothing starts by itself while it is asked.
+    // The move to Phantasy Cloud is answered first: nothing starts by itself while it is asked.
     !moveShown &&
     step === "connect" &&
     modelCanStart() &&
@@ -1364,8 +1364,8 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }, [localAuto, resumingStart]);
 
   /*
-   * Start in the Status window once OpenBot has stopped (`start_openbot_from_status`): this
-   * window's own Start OpenBot, so there is one Start. Before, the Status window offered no Start
+   * Start in the Status window once Phantasy has stopped (`start_openbot_from_status`): this
+   * window's own Start Phantasy, so there is one Start. Before, the Status window offered no Start
    * for the app, and its services' Start brought up only the services. Stop sends this window
    * back to setup, so an ask can come while the page loads: it is taken once the saved setup is
    * read. One that comes later is said (`setup:start`), and taken then. Either way, once.
@@ -1391,7 +1391,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       void stop.then((unlisten) => unlisten());
     };
   }, [settled]);
-  // Where this window offers Start OpenBot itself. Anywhere else the ask is spent, and the window,
+  // Where this window offers Start Phantasy itself. Anywhere else the ask is spent, and the window,
   // now in front, says what comes first.
   const startOnOffer =
     !running &&
@@ -1416,7 +1416,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   // The person closed macOS's password prompt: whichever screen they are on says so, with Try
   // again, and Install waits for it. See `install::GoAhead`.
   const goAhead = goAheadNow(steps);
-  // On a Mac whose own Podman OpenBot can't use: the offer to pause it while OpenBot runs, on
+  // On a Mac whose own Podman Phantasy can't use: the offer to pause it while Phantasy runs, on
   // whichever screen the person is on, with the button that says yes. See `own_machine`.
   const pauseOffer = pauseOfferNow(steps);
   const pauseCard = pauseOffer && (
@@ -1425,7 +1425,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
 
   /*
    * What is installing behind a screen that asks the person for something else, as one row: the
-   * account step and the AI step. It says what OpenBot is doing, how far along it is and for how
+   * account step and the AI step. It says what Phantasy is doing, how far along it is and for how
    * long, so the screen never looks stuck while minutes of install go on behind it.
    */
   // The downloads the first screen started, which the background row shows while they run.
@@ -1445,19 +1445,19 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   function installHere() {
     // The default Bot, recorded as a choice of it would be.
     recordSetupEvent(harnessChoiceEvent(DEFAULT_HARNESS));
-    // Chosen on the first screen in this version: the move to OpenBot Cloud is never offered.
+    // Chosen on the first screen in this version: the move to Phantasy Cloud is never offered.
     // Best effort, and never in the install's way: an older shell has no such command.
     invoke("keep_self_contained").catch(() => {});
-    // The account is the first screen; OpenBot installs behind it meanwhile.
+    // The account is the first screen; Phantasy installs behind it meanwhile.
     setStep("account");
     void beginLocalInstall();
   }
 
   /*
    * Install, with Self-hosted chosen: the person has chosen this computer. Where nothing of
-   * OpenBot was on it, this is the first look at what Windows needs. Ready, the install begins.
+   * Phantasy was on it, this is the first look at what Windows needs. Ready, the install begins.
    * Not ready, its screen shows and sets about it, as it did at launch before there was a choice.
-   * What OpenBot can fix itself costs a restart that ends the app, so that the person chose this
+   * What Phantasy can fix itself costs a restart that ends the app, so that the person chose this
    * computer is kept for the launch after it (`thisComputer.ts`).
    */
   async function chooseThisComputer() {
@@ -1508,7 +1508,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   // Nothing else on this screen can be done until the machine allows it, so nothing else is shown.
   if (blockerFailure) {
     return (
-      <SetupPage heading="OpenBot could not check Windows setup">
+      <SetupPage heading="Phantasy could not check Windows setup">
         <Failure problem={blockerFailure} />
       </SetupPage>
     );
@@ -1528,7 +1528,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
 
   if (checkingResume || checkingWindows) {
     return (
-      <SetupPage heading="Getting OpenBot ready">
+      <SetupPage heading="Getting Phantasy ready">
         <p className="lede" role="status">
           {windowsBusy
             ? WINDOWS_BUSY
@@ -1542,7 +1542,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /*
-   * Skipped entirely when a stack is already up: somebody returning to a running OpenBot is not
+   * Skipped entirely when a stack is already up: somebody returning to a running Phantasy is not
    * setting one up.
    */
   if (!running && choosing && step !== "welcome") {
@@ -1565,7 +1565,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
     return (
       <main>
         <Welcome
-          // The same screen with the other choice picked: an OpenBot that runs elsewhere.
+          // The same screen with the other choice picked: an Phantasy that runs elsewhere.
           hosting={step === "welcome" ? "this-computer" : "connect"}
           onConnect={() => setStep("connect_openbot")}
           onThisComputer={() => setStep("welcome")}
@@ -1595,11 +1595,11 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             <h1>
               {installationReady
                 ? "Installation complete"
-                : "Installing OpenBot"}
+                : "Installing Phantasy"}
             </h1>
             <p className="lede">
               {installationReady
-                ? "OpenBot’s local software is ready. Next, connect your AI."
+                ? "Phantasy’s local software is ready. Next, connect your AI."
                 : INSTALL_BLURB}
             </p>
           </div>
@@ -1648,7 +1648,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
                   >
                     {preparation?.status === "failed"
                       ? "Retry installation"
-                      : "Install OpenBot"}
+                      : "Install Phantasy"}
                   </button>
                 )}
               </div>
@@ -1708,7 +1708,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
               <Failure
                 problem={displayedFailure}
                 // The install behind this step failed: Try again runs it again, its check of the
-                // software OpenBot runs on and any update or restart included. Nothing else on this
+                // software Phantasy runs on and any update or restart included. Nothing else on this
                 // step would, and the account check waits on that software meanwhile.
                 onRetry={
                   failure && preparation?.status === "failed"
@@ -1746,7 +1746,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             returningToInstallation ? undefined : (
               <BehindRow
                 row={behind({
-                  done: "OpenBot starts as soon as you connect your AI.",
+                  done: "Phantasy starts as soon as you connect your AI.",
                 })}
               />
             )
@@ -1762,7 +1762,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           }}
           onChoose={(choice) => {
             recordSetupEvent(modelChoiceEvent(choice));
-            // A choice made here wins over one made in the app since: OpenBot's server imports it
+            // A choice made here wins over one made in the app since: Phantasy's server imports it
             // at its next start. Recording it changes nothing about this Start, so a failure is
             // only logged.
             invoke("record_ai_connection_chosen", { root: root.trim() }).catch(
@@ -1770,7 +1770,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             );
             chosenModel.current = choice;
             setModel(choice);
-            // The go-ahead: OpenBot starts once Intelligence is ready, wherever it has got to.
+            // The go-ahead: Phantasy starts once Intelligence is ready, wherever it has got to.
             setSteps([]);
             setStep("connect");
             local.start();
@@ -1808,7 +1808,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             row.running,
         )
     : undefined;
-  // One row while it updates, with its download's bar once there is one: "Installing OpenBot" sat
+  // One row while it updates, with its download's bar once there is one: "Installing Phantasy" sat
   // unchanged for minutes while the update's software downloaded. Not while the Start journey
   // shows, whose one bar counts the update too (`StartJourney`).
   const updatingLine = updating && !(local.running && !local.stopped) && (
@@ -1816,7 +1816,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       label="Update progress"
       steps={[
         {
-          step: "Updating OpenBot",
+          step: "Updating Phantasy",
           ok: true,
           running: true,
           detail: updating.detail,
@@ -1831,7 +1831,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   // restart: said under the rows.
   const handOff = engineNow(steps);
 
-  // Handing over to OpenBot, or a first run's Finishing setup waiting for Open OpenBot: the screen
+  // Handing over to Phantasy, or a first run's Finishing setup waiting for Open Phantasy: the screen
   // Start was on, as it was, in place of the running screen.
   const starting = !running || handingOver !== null || readyToOpen;
   const returning = readyToOpen
@@ -1840,14 +1840,14 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
 
   if (starting && returning && !refreshIntelligence) {
     // A Start that moves the installation to this app's release is an update, and says so:
-    // "Starting OpenBot" over "Updating OpenBot..." read as if nothing were updated. It says why
+    // "Starting Phantasy" over "Updating Phantasy..." read as if nothing were updated. It says why
     // the real update stages replace setup navigation while the operation runs.
     const updatingSelf = localStarting && releaseDue && !installingAfresh;
     /*
-     * An update this computer has no room for, OpenBot's own or the back end's: what it needs is
+     * An update this computer has no room for, Phantasy's own or the back end's: what it needs is
      * the one thing to read, so it is the heading and the sentence under it, with Retry beside it.
      * On Windows the sentence sat at the foot of the window in a "That didn't finish" box, under
-     * "OpenBot is stopped" and a row that said "OpenBot did not start.", with the logs twice.
+     * "Phantasy is stopped" and a row that said "Phantasy did not start.", with the logs twice.
      */
     const roomShort =
       localStarting || installingAfresh
@@ -1872,15 +1872,15 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
      */
     const operating = localStarting || installingAfresh;
     /*
-     * Where OpenBot stands, read once for the sidebar's title and the page's heading alike. Seen on
-     * a Mac at Gate A: the sidebar kept the task's name, "Starting OpenBot", over a page that said
-     * "OpenBot is stopped", so the window said two things at once.
+     * Where Phantasy stands, read once for the sidebar's title and the page's heading alike. Seen on
+     * a Mac at Gate A: the sidebar kept the task's name, "Starting Phantasy", over a page that said
+     * "Phantasy is stopped", so the window said two things at once.
      */
     const phase = updatingSelf
-      ? "Updating OpenBot"
+      ? "Updating Phantasy"
       : operating
-        ? "Starting OpenBot"
-        : "OpenBot is stopped";
+        ? "Starting Phantasy"
+        : "Phantasy is stopped";
     return (
       <SetupPage
         className={`restart-layout ${operating ? "update-layout" : "returning-layout"}`}
@@ -1889,7 +1889,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           <TaskRail
             task={phase}
             headed={operating}
-            label={updatingSelf ? "Update progress" : "OpenBot progress"}
+            label={updatingSelf ? "Update progress" : "Phantasy progress"}
             stagesLabel={updatingSelf ? "Update stages" : "Stages"}
             steps={local.steps.filter((row) => !row.note && !row.pending)}
           />
@@ -1900,7 +1900,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
             : appBehind
               ? forSecurity(displayedFailure) && displayedFailure
                 ? displayedFailure.said
-                : "Update OpenBot"
+                : "Update Phantasy"
               : roomShort
                 ? ROOM_HEADING
                 : phase
@@ -1912,7 +1912,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
               // part takes. "This usually takes a minute or two" sat over "About 3 minutes left"
               // on Windows G, and the start took four. It says everything runs here, so the wait has a
               // reason, in the setup screens' plain words: never "backend" (`TECHNICAL` in the tests).
-              "Everything OpenBot needs runs on your computer. OpenBot opens by itself when it's ready."
+              "Everything Phantasy needs runs on your computer. Phantasy opens by itself when it's ready."
             : roomShort
               ? resourcesShortSaid(roomShort)
               : "Your installation and saved connections are ready to reopen.")
@@ -2004,9 +2004,9 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
   }
 
   /*
-   * The Start step: Intelligence's rows, and OpenBot starts by itself once the CLI reports it ready
+   * The Start step: Intelligence's rows, and Phantasy starts by itself once the CLI reports it ready
    * and valid. While a CLI call runs, Cancel is the only control; leaving is offered only once
-   * nothing runs. Once OpenBot is up, it says so and offers Open OpenBot (`readyToOpen`).
+   * nothing runs. Once Phantasy is up, it says so and offers Open Phantasy (`readyToOpen`).
    */
   if (starting) {
     // Start keeps the native problem here; the sequence otherwise only knows that Start failed.
@@ -2017,7 +2017,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       local.at === "start" &&
       local.stopped &&
       !local.problem &&
-      local.blocked?.said === "OpenBot did not start." &&
+      local.blocked?.said === "Phantasy did not start." &&
       leftoverVolumes.length === 0
         ? recoveryFailure
         : null;
@@ -2026,18 +2026,18 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         <SetupRail>{!returning && <Sections at="Start" />}</SetupRail>
         <div className="sheet connection-sheet setup-layout page-first finishing-layout">
           <header className="setup-header-block">
-            {/* Not "Getting ready" over a "Getting OpenBot ready" row: Windows F read them as one. */}
+            {/* Not "Getting ready" over a "Getting Phantasy ready" row: Windows F read them as one. */}
             <h1>Finishing setup</h1>
             <p className="lede">
               {readyToOpen
-                ? "OpenBot is ready on this computer."
+                ? "Phantasy is ready on this computer."
                 : leftoverVolumes.length > 0
-                  ? "OpenBot starts once you choose what happens to the data a previous installation left."
+                  ? "Phantasy starts once you choose what happens to the data a previous installation left."
                   : // Not "setting up" over a failure: it isn't, and the line pushed Retry below
                     // the fold at the window's smallest size.
                     local.stopped && (startFailure ?? local.problem)
-                    ? "OpenBot didn't start. See what to do below."
-                    : "OpenBot is setting up on this computer. This can take a few minutes."}
+                    ? "Phantasy didn't start. See what to do below."
+                    : "Phantasy is setting up on this computer. This can take a few minutes."}
             </p>
           </header>
           <div className="setup-body">
@@ -2103,7 +2103,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           {/* The last setup choice stays separate while progress and recovery details change. */}
           <footer className="setup-footer">
             {!returning && <UsageDataChoice />}
-            {/* Under the usage-data choice, so it is read before OpenBot opens. Its room is kept
+            {/* Under the usage-data choice, so it is read before Phantasy opens. Its room is kept
                 while the steps run: the choice never moves when the button arrives, as it did on
                 Windows K when rows arrived above it. */}
             {!returning && (
@@ -2122,7 +2122,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
                     !readyToOpen || busy || showing || handingOver !== null
                   }
                 >
-                  Open OpenBot
+                  Open Phantasy
                 </button>
               </div>
             )}
@@ -2139,16 +2139,16 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         /*
          * The refusal is shown, not swallowed.
          *
-         * `show_openbot` answers with "OpenBot is not answering on port 3010 yet, so there is
+         * `show_openbot` answers with "Phantasy is not answering on port 3010 yet, so there is
          * nothing to show" when the app host process is not up, and this button dropped it on
-         * the floor. Clicking it then did nothing at all, on a screen headed "OpenBot is
+         * the floor. Clicking it then did nothing at all, on a screen headed "Phantasy is
          * running", which is the worst of both: a true sentence was available and the window
          * threw it away.
          */
-        onClick={showOpenBot}
+        onClick={showPhantasy}
         disabled={busy || showing}
       >
-        Show OpenBot
+        Show Phantasy
       </button>
       <button
         type="button"
@@ -2156,7 +2156,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         onClick={stop}
         disabled={busy || showing}
       >
-        Stop OpenBot
+        Stop Phantasy
       </button>
     </div>
   );
@@ -2167,13 +2167,13 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       rail={
         displayedFailure && steps.length > 0 ? (
           <TaskRail
-            task="Starting OpenBot"
-            label="OpenBot progress"
+            task="Starting Phantasy"
+            label="Phantasy progress"
             stagesLabel="Stages"
             steps={steps}
           />
         ) : (
-          <TaskRail label="OpenBot" />
+          <TaskRail label="Phantasy" />
         )
       }
       footer={statusActions}
@@ -2181,10 +2181,10 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
         forSecurity(displayedFailure) && displayedFailure
           ? displayedFailure.said
           : appTooOld(displayedFailure)
-            ? "Update OpenBot"
+            ? "Update Phantasy"
             : displayedFailure
-              ? "OpenBot stopped"
-              : "OpenBot is running"
+              ? "Phantasy stopped"
+              : "Phantasy is running"
       }
     >
       {/* The back end runs the release it had: information, said where the lede goes. Nothing
@@ -2196,7 +2196,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       )}
       {!displayedFailure && !releaseNotice && !backEndNotice && (
         <p className="lede">
-          OpenBot is open in this window. You can also show it or stop it from
+          Phantasy is open in this window. You can also show it or stop it from
           its icon in {trayPlace()}.
         </p>
       )}
@@ -2204,7 +2204,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
       {!displayedFailure && releaseNotice && (
         <InlineFailure problem={releaseNotice} />
       )}
-      {/* The start's rows only when something failed, to show where. Once OpenBot runs they are
+      {/* The start's rows only when something failed, to show where. Once Phantasy runs they are
           all done, and they flashed for the moment before it opened with the native side's own
           words ("settings written, credentials stored"). */}
       {/* The rows are in the sidebar; the page keeps only the one that did not finish. */}
@@ -2220,8 +2220,8 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
           {displayedFailure && <Failure problem={displayedFailure} />}
         </>
       )}
-      {stopping && <StatusLine>Stopping OpenBot…</StatusLine>}
-      {showing && <StatusLine>Loading OpenBot…</StatusLine>}
+      {stopping && <StatusLine>Stopping Phantasy…</StatusLine>}
+      {showing && <StatusLine>Loading Phantasy…</StatusLine>}
 
       {/* Under the buttons, as on the stopped screen. A disclosure draws a rule above itself, and
           first in the card it opened the card on a line with nothing above it. */}
@@ -2231,7 +2231,7 @@ function LocalSetup({ address, choose }: { address: string; choose: boolean }) {
 }
 
 /**
- * The sidebar of a screen about OpenBot on this computer once it is set up: starting it, updating
+ * The sidebar of a screen about Phantasy on this computer once it is set up: starting it, updating
  * it, or it running. It names the task over its stages, and the page beside it says what is
  * happening now. `headed`: the task is the screen's heading, while it runs; once it stops, the page
  * has a heading of its own. Without a task, only the name of what runs here, at the foot.
@@ -2280,7 +2280,7 @@ function TaskRail({
           />
         </>
       )}
-      <div className="rail-foot">OpenBot (Self-Contained)</div>
+      <div className="rail-foot">Phantasy (Self-Contained)</div>
     </aside>
   );
 }

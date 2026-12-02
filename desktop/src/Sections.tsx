@@ -83,7 +83,6 @@ function Orb({ size }: { size: number }) {
  * shows over its sign-in, as the app's sidebar header sets it.
  */
 export function Lockup({
-  byCopilotKit = false,
   size = 32,
 }: {
   byCopilotKit?: boolean;
@@ -92,14 +91,28 @@ export function Lockup({
 }) {
   return (
     <div className="lockup" aria-hidden="true">
-      <Orb size={size} />
-      <span>
-        OpenBot
-        <sup className="trademark" aria-hidden="true">
-          ™
-        </sup>
-      </span>
-      {byCopilotKit && <span className="lockup-by">by CopilotKit</span>}
+      <img
+        src="/brand/phantasy-icon.svg"
+        alt=""
+        width={size}
+        height={size}
+        style={{ width: size, height: size, objectFit: "contain" }}
+      />
+      <picture>
+        <source
+          srcSet="/brand/PHANTASY-white.svg"
+          media="(prefers-color-scheme: dark)"
+        />
+        <img
+          src="/brand/PHANTASY-dark.svg"
+          alt="Phantasy"
+          style={{
+            height: size === 32 ? 16 : 12,
+            width: "auto",
+            objectFit: "contain",
+          }}
+        />
+      </picture>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { Failure, type Problem } from "./Problem";
  * On a Mac after an update the setup window stayed a plain ground with nothing on it, across two
  * launches. Nothing caught a screen that failed to draw: React then takes every screen away and
  * leaves the ground behind them (`.backdrop`), and nothing reached the Desktop log. Now a screen
- * that fails shows "OpenBot hit a problem" in its place, with Reload and the troubleshooting logs,
+ * that fails shows "Phantasy hit a problem" in its place, with Reload and the troubleshooting logs,
  * and the error goes to the Desktop log (`page_error`), as do uncaught errors and promises rejected
  * with nothing to catch them.
  */
@@ -89,7 +89,7 @@ function reload() {
 }
 
 /** What the person reads when a screen failed to draw. */
-export const PAGE_PROBLEM_HEADING = "OpenBot hit a problem";
+export const PAGE_PROBLEM_HEADING = "Phantasy hit a problem";
 export const PAGE_PROBLEM_SAID =
   "This window stopped working. Reload it to carry on.";
 
