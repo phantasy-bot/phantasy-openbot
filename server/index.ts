@@ -271,8 +271,11 @@ const server = Bun.serve({
       return handleCopilotRequest(req);
     }
 
-    // Current user
-    if (pathname === "/api/v2/people/me") {
+    // Current user (both /api/v2/people/me and /api/v2/organizations/:orgId/people/me)
+    if (
+      pathname === "/api/v2/people/me" ||
+      /^\/api\/v2\/organizations\/[^/]+\/people\/me$/.test(pathname)
+    ) {
       return json(req, {
         person: {
           id: user.id,
