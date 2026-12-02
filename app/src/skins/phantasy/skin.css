@@ -1,0 +1,24 @@
+/*
+ * Phantasy VTuber Presence skin: scoped strictly to `:root[data-skin="phantasy"]`
+ * and `:root[data-skin="phantasy"].dark` so OpenBot's scheme colors and radius
+ * tokens stay untouched.
+ */
+
+:root[data-skin="phantasy"] {
+  color-scheme: light;
+  --phantasy-stage-glow: rgb(168 85 247 / 10%);
+}
+
+:root[data-skin="phantasy"].dark {
+  color-scheme: dark;
+  --phantasy-stage-glow: rgb(168 85 247 / 18%);
+}
+
+:root[data-skin="phantasy"],
+:root[data-skin="phantasy"].dark {
+  --phantasy-surface: var(--background);
+  --phantasy-card: var(--card);
+  --phantasy-ink: var(--foreground);
+  --phantasy-ink-2: var(--muted-foreground);
+  --phantasy-hair: var(--border);
+}

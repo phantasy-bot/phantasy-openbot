@@ -2,6 +2,7 @@ import { appConfig } from "@/lib/generated/application-config";
 import { opendots } from "./opendots";
 import { openduet } from "./openduet";
 import { openfuse } from "./openfuse";
+import { phantasy } from "./phantasy";
 import { useSkinId } from "./store";
 import type { Skin, SkinId } from "./types";
 
@@ -22,6 +23,7 @@ export const SKINS: Record<SkinId, Skin> = {
   openduet,
   opendots,
   openfuse,
+  phantasy,
 };
 
 export function useActiveSkin(): Skin {
