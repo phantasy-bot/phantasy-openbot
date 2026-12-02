@@ -4,6 +4,7 @@ import {
   createCopilotEndpointSingleRoute,
   InMemoryAgentRunner,
 } from "@copilotkit/runtime/v2";
+import { resolveRequestUser } from "./auth";
 
 function resolveModelSpec(): string {
   if (process.env.COPILOTKIT_MODEL) return process.env.COPILOTKIT_MODEL;
@@ -11,28 +12,24 @@ function resolveModelSpec(): string {
   return model.includes("/") ? model : `openai/${model}`;
 }
 
-const hasApiKey = Boolean(
-  process.env.OPENAI_API_KEY?.trim() || process.env.ANTHROPIC_API_KEY?.trim(),
-);
-
-const defaultAgent = hasApiKey
-  ? new BuiltInAgent({
-      model: resolveModelSpec(),
-      prompt:
-        "You are Rally, a helpful, concise, and expressive AI companion running in Phantasy.",
-    })
-  : new BuiltInAgent({
-      model: "openai/gpt-4o-mini",
-      prompt:
-        "You are Rally, a helpful, concise, and expressive AI companion running in Phantasy.",
-    });
+const defaultAgent = new BuiltInAgent({
+  model: resolveModelSpec(),
+  prompt:
+    "You are Rally, a helpful, concise, and expressive AI companion running in Phantasy.",
+});
 
 const runtime = new CopilotRuntime({
   agents: {
     default: defaultAgent,
   },
   runner: new InMemoryAgentRunner(),
-  identifyUser: () => ({ id: "local-user", name: "Creator" }),
+  identifyUser: async (req) => {
+    const user = await resolveRequestUser(req);
+    if (!user) {
+      throw new Error("Unauthorized");
+    }
+    return { id: user.id, name: user.name };
+  },
 });
 
 const copilotApp = createCopilotEndpointSingleRoute({

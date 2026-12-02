@@ -1,62 +1,73 @@
-import { handleCopilotRequest } from "./copilot";
 import {
-  getPreferences,
-  listBots,
-  listChannels,
-  savePreferences,
-} from "./db";
+  checkRateLimit,
+  clearSessionCookie,
+  clientIp,
+  extractSessionToken,
+  hashSessionToken,
+  isMultiUserMode,
+  issueSessionCookie,
+  resolveRequestUser,
+} from "./auth";
+import { handleCopilotRequest } from "./copilot";
+import { store } from "./db";
 
 const PORT = Number(process.env.PORT ?? 3001);
-const HOST = process.env.HOST ?? "127.0.0.1";
+const HOST = process.env.HOST ?? (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
 
-const DEFAULT_PERSON = {
-  id: "local-user",
-  email: "you@phantasy.local",
-  name: "Creator",
-  needsName: false,
-  image: null,
-  role: "owner",
-  onboarding: {
-    step: 0,
-    completedAt: "2026-01-01T00:00:00.000Z",
-  },
-  providers: [],
-};
+const ALLOWED_ORIGINS = new Set(
+  (process.env.CORS_ORIGINS ?? "http://localhost:3010,http://127.0.0.1:3010")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean),
+);
 
-const DEFAULT_DEPLOYMENT = {
-  edition: "personal",
-  localEvaluation: true,
-  generativeUi: true,
-  selfHostBanner: false,
-  transcription: true,
-  voice: true,
-  durableHistory: true,
-  authProviders: [],
-  hostedSignIn: false,
-  ssoConfigured: false,
-  ssoRequired: false,
-  builtInBots: true,
-  isolatedBots: false,
-  botComputers: false,
-  api: ["v2"],
-  launcherApi: 1,
-  extensionApi: 1,
-};
+function securityHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin");
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  };
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Credentials"] = "true";
+    headers["Access-Control-Allow-Headers"] =
+      "Content-Type, Authorization, X-Organization-Id";
+    headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
+  }
+  return headers;
+}
 
-function formatBot(row: Record<string, unknown>) {
+function json(
+  req: Request,
+  data: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...securityHeaders(req), ...extraHeaders },
+  });
+}
+
+function formatBot(row: {
+  id: string;
+  name: string;
+  description: string;
+}) {
   return {
-    id: String(row.id ?? "default"),
-    name: String(row.name ?? "Rally"),
+    id: row.id,
+    name: row.name,
     title: "Phantasy Companion",
-    roleDescription: String(
-      row.description ?? "Your Phantasy AI companion with live VTuber presence.",
-    ),
-    avatarSeed: String(row.id ?? "rally"),
+    roleDescription: row.description,
+    avatarSeed: row.id,
     visibility: "organization",
     hidden: false,
     pinned: true,
     systemOwned: true,
-    packageBotId: String(row.id ?? "default"),
+    packageBotId: row.id,
     endpoint: null,
     hasAuth: false,
     hasCallbackToken: false,
@@ -71,36 +82,30 @@ function formatBot(row: Record<string, unknown>) {
   };
 }
 
-function formatConversation(row: Record<string, unknown>) {
-  const id = String(row.id ?? "general");
+function formatConversation(row: {
+  id: string;
+  bot_id: string;
+  title: string;
+  created_at: string;
+}) {
   return {
-    id,
-    name: String(row.title ?? "Chat with Rally"),
-    botIds: [String(row.bot_id ?? "default")],
-    threadId: id,
+    id: row.id,
+    name: row.title,
+    botIds: [row.bot_id],
+    threadId: row.id,
     active: true,
     lastMessageAt: null,
     summary: null,
     opening: null,
     lastMessage: null,
     lastMessageBotId: null,
-    createdAt: String(row.created_at ?? new Date().toISOString()),
+    createdAt: row.created_at,
     pinned: false,
     lastReadAt: null,
     canRename: true,
     task: false,
     work: [],
   };
-}
-
-function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-    },
-  });
 }
 
 const server = Bun.serve({
@@ -110,50 +115,184 @@ const server = Bun.serve({
     const url = new URL(req.url);
     const { pathname } = url;
     const method = req.method.toUpperCase();
+    const ip = clientIp(req);
 
+    if (method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: securityHeaders(req) });
+    }
+
+    // Health & readiness probes
     if (pathname === "/health" || pathname === "/api/health") {
-      return json({ ok: true, service: "phantasy-openbot-oss", port: PORT });
+      return json(req, {
+        ok: true,
+        service: "phantasy-openbot-oss",
+        driver: store.driver,
+        multiUser: isMultiUserMode(),
+      });
+    }
+    if (pathname === "/ready" || pathname === "/api/ready") {
+      try {
+        await store.ping();
+        return json(req, { ok: true, driver: store.driver });
+      } catch {
+        return json(req, { ok: false, error: "Database unavailable" }, 503);
+      }
     }
 
-    // CopilotKit AG-UI runtime endpoint
-    if (
-      pathname === "/api/copilotkit" ||
-      pathname.startsWith("/api/copilotkit/")
-    ) {
-      return handleCopilotRequest(req);
-    }
-
-    // Deployment capabilities
+    // Deployment capabilities (public pre-auth metadata)
     if (
       method === "GET" &&
       /^\/api\/v2\/organizations\/[^/]+\/deployment$/.test(pathname)
     ) {
-      return json(DEFAULT_DEPLOYMENT);
+      return json(req, {
+        edition: isMultiUserMode() ? "team" : "personal",
+        localEvaluation: !isMultiUserMode(),
+        generativeUi: true,
+        selfHostBanner: false,
+        transcription: true,
+        voice: true,
+        durableHistory: true,
+        authProviders: [],
+        hostedSignIn: false,
+        ssoConfigured: false,
+        ssoRequired: false,
+        builtInBots: true,
+        isolatedBots: false,
+        botComputers: false,
+        api: ["v2"],
+        launcherApi: 1,
+        extensionApi: 1,
+      });
+    }
+
+    // Auth endpoints (rate limited)
+    if (pathname.startsWith("/api/auth/")) {
+      if (!checkRateLimit(`auth:${ip}`, 20, 60_000)) {
+        return json(req, { error: "Too many auth requests" }, 429);
+      }
+
+      if (method === "POST" && pathname === "/api/auth/sign-up") {
+        const body = (await req.json().catch(() => ({}))) as {
+          email?: string;
+          password?: string;
+          name?: string;
+        };
+        const email = body.email?.trim().toLowerCase() ?? "";
+        const password = body.password ?? "";
+        const name = body.name?.trim() || email.split("@")[0] || "Creator";
+        if (!email.includes("@") || password.length < 8) {
+          return json(
+            req,
+            { error: "Valid email and password (8+ chars) required." },
+            400,
+          );
+        }
+        const existing = await store.findUserByEmail(email);
+        if (existing) {
+          return json(req, { error: "Account already exists." }, 409);
+        }
+        const passwordHash = await Bun.password.hash(password);
+        const user = await store.createUser({
+          id: crypto.randomUUID(),
+          email,
+          name,
+          passwordHash,
+          role: "member",
+        });
+        const cookie = await issueSessionCookie(user.id);
+        return json(
+          req,
+          { user: { id: user.id, email: user.email, name: user.name } },
+          201,
+          { "Set-Cookie": cookie },
+        );
+      }
+
+      if (method === "POST" && pathname === "/api/auth/sign-in") {
+        const body = (await req.json().catch(() => ({}))) as {
+          email?: string;
+          password?: string;
+        };
+        const email = body.email?.trim().toLowerCase() ?? "";
+        const password = body.password ?? "";
+        const user = await store.findUserByEmail(email);
+        if (
+          !user ||
+          !(await Bun.password.verify(password, user.password_hash))
+        ) {
+          return json(req, { error: "Invalid email or password." }, 401);
+        }
+        const cookie = await issueSessionCookie(user.id);
+        return json(
+          req,
+          { user: { id: user.id, email: user.email, name: user.name } },
+          200,
+          { "Set-Cookie": cookie },
+        );
+      }
+
+      if (method === "POST" && pathname === "/api/auth/sign-out") {
+        const token = extractSessionToken(req);
+        if (token) {
+          await store.deleteSession(hashSessionToken(token));
+        }
+        return json(req, { ok: true }, 200, {
+          "Set-Cookie": clearSessionCookie(),
+        });
+      }
+
+      if (method === "GET" && pathname === "/api/auth/session") {
+        const user = await resolveRequestUser(req);
+        if (!user) return json(req, { session: null }, 401);
+        return json(req, {
+          user: { id: user.id, email: user.email, name: user.name },
+        });
+      }
+    }
+
+    // All /api/copilotkit and /api/v2/* routes require an authenticated user
+    const user = await resolveRequestUser(req);
+    if (!user) {
+      return json(
+        req,
+        { error: "Authentication required", code: "UNAUTHORIZED" },
+        401,
+      );
+    }
+
+    // CopilotKit AG-UI runtime endpoint (rate limited per user)
+    if (
+      pathname === "/api/copilotkit" ||
+      pathname.startsWith("/api/copilotkit/")
+    ) {
+      if (!checkRateLimit(`copilot:${user.id}`, 60, 60_000)) {
+        return json(req, { error: "Rate limit exceeded" }, 429);
+      }
+      return handleCopilotRequest(req);
     }
 
     // Current user
     if (pathname === "/api/v2/people/me") {
-      if (method === "GET") {
-        return json({
-          person: DEFAULT_PERSON,
-          openbotVersion: "1.0.0-oss",
-        });
-      }
-      if (method === "PATCH" || method === "PUT") {
-        const body = (await req.json().catch(() => ({}))) as Record<
-          string,
-          unknown
-        >;
-        return json({
-          person: { ...DEFAULT_PERSON, ...body },
-          openbotVersion: "1.0.0-oss",
-        });
-      }
+      return json(req, {
+        person: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          needsName: false,
+          image: null,
+          role: user.role,
+          onboarding: {
+            step: 0,
+            completedAt: user.created_at,
+          },
+          providers: [],
+        },
+        openbotVersion: "1.0.0-oss",
+      });
     }
 
-    // Capabilities
     if (method === "GET" && pathname === "/api/v2/people/me/capabilities") {
-      return json({
+      return json(req, {
         isolatedBots: false,
         canCreateOrganizations: false,
         canManageBilling: false,
@@ -164,45 +303,33 @@ const server = Bun.serve({
       method === "GET" &&
       pathname === "/api/v2/people/me/account-deletion"
     ) {
-      return json({ deleting: false, scheduledAt: null });
+      return json(req, { deleting: false, scheduledAt: null });
     }
 
-    // Organizations
     if (method === "GET" && pathname === "/api/v2/people/me/organizations") {
-      return json({
-        organizations: [
-          {
-            id: "default",
-            name: "Phantasy",
-            slug: "default",
-            role: "owner",
-            active: true,
-          },
-        ],
-        canCreate: false,
-        nextCursor: null,
-      });
+      const organizations = await store.listOrganizations(user.id);
+      return json(req, { organizations, canCreate: false, nextCursor: null });
     }
 
     if (method === "GET" && pathname === "/api/v2/people/me/invitations") {
-      return json({ invitations: [], nextCursor: null });
+      return json(req, { invitations: [], nextCursor: null });
     }
 
-    // Preferences (persisted in SQLite, defaults to skin: "phantasy")
+    // Preferences (scoped by orgId + authenticated user.id)
     const prefMatch = pathname.match(
-      /^\/api\/v2\/organizations\/[^/]+\/people\/([^/]+)\/preferences$/,
+      /^\/api\/v2\/organizations\/([^/]+)\/people\/[^/]+\/preferences$/,
     );
     if (prefMatch) {
-      const personId = decodeURIComponent(prefMatch[1] ?? "local-user");
+      const orgId = decodeURIComponent(prefMatch[1] ?? "default");
       if (method === "GET") {
-        return json(getPreferences(personId));
+        return json(req, await store.getPreferences(orgId, user.id));
       }
       if (method === "PUT" || method === "PATCH") {
         const body = (await req.json().catch(() => ({}))) as Record<
           string,
           unknown
         >;
-        return json(savePreferences(body, personId));
+        return json(req, await store.savePreferences(orgId, user.id, body));
       }
     }
 
@@ -211,7 +338,7 @@ const server = Bun.serve({
       method === "GET" &&
       /^\/api\/v2\/organizations\/[^/]+\/ai-connections?$/.test(pathname)
     ) {
-      return json({
+      return json(req, {
         connections: [
           {
             id: "default",
@@ -228,51 +355,58 @@ const server = Bun.serve({
     }
 
     // Bots
-    if (
-      method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/bots$/.test(pathname)
-    ) {
-      const rows = listBots("default") as Record<string, unknown>[];
-      return json({
+    const botsMatch = pathname.match(
+      /^\/api\/v2\/organizations\/([^/]+)\/bots$/,
+    );
+    if (botsMatch && method === "GET") {
+      const orgId = decodeURIComponent(botsMatch[1] ?? "default");
+      const rows = await store.listBots(orgId);
+      return json(req, {
         bots: rows.map(formatBot),
         nextCursor: null,
       });
     }
 
-    // Conversations
-    if (/^\/api\/v2\/organizations\/[^/]+\/conversations$/.test(pathname)) {
+    // Conversations (per-user isolated)
+    const convsMatch = pathname.match(
+      /^\/api\/v2\/organizations\/([^/]+)\/conversations$/,
+    );
+    if (convsMatch) {
+      const orgId = decodeURIComponent(convsMatch[1] ?? "default");
       if (method === "GET") {
-        const rows = listChannels("default") as Record<string, unknown>[];
-        return json({
+        const rows = await store.listConversations(orgId, user.id);
+        return json(req, {
           conversations: rows.map(formatConversation),
           nextCursor: null,
         });
       }
       if (method === "POST") {
-        const id = crypto.randomUUID();
-        return json({
-          conversation: formatConversation({
-            id,
-            bot_id: "default",
-            title: "New Chat",
-            created_at: new Date().toISOString(),
-          }),
+        const body = (await req.json().catch(() => ({}))) as {
+          botId?: string;
+          title?: string;
+        };
+        const created = await store.createConversation({
+          id: crypto.randomUUID(),
+          orgId,
+          userId: user.id,
+          botId: body.botId ?? "default",
+          title: body.title ?? "Chat with Rally",
         });
+        return json(req, { conversation: formatConversation(created) }, 201);
       }
     }
 
     const convMatch = pathname.match(
-      /^\/api\/v2\/organizations\/[^/]+\/conversations\/([^/]+)$/,
+      /^\/api\/v2\/organizations\/([^/]+)\/conversations\/([^/]+)$/,
     );
     if (convMatch && method === "GET") {
-      return json({
-        conversation: formatConversation({
-          id: convMatch[1],
-          bot_id: "default",
-          title: "Chat with Rally",
-          created_at: new Date().toISOString(),
-        }),
-      });
+      const orgId = decodeURIComponent(convMatch[1] ?? "default");
+      const convId = decodeURIComponent(convMatch[2] ?? "");
+      const found = await store.getConversation(orgId, user.id, convId);
+      if (!found) {
+        return json(req, { error: "Conversation not found" }, 404);
+      }
+      return json(req, { conversation: formatConversation(found) });
     }
 
     if (
@@ -281,7 +415,7 @@ const server = Bun.serve({
         pathname,
       )
     ) {
-      return json({ messages: [], nextCursor: null });
+      return json(req, { messages: [], nextCursor: null });
     }
 
     // Generic list endpoints
@@ -292,21 +426,21 @@ const server = Bun.serve({
       )
     ) {
       const key = pathname.split("/").pop() ?? "items";
-      return json({ [key]: [], items: [], nextCursor: null });
+      return json(req, { [key]: [], items: [], nextCursor: null });
     }
 
     if (method === "POST" && pathname === "/api/v2/app-errors") {
-      return json({ ok: true }, 202);
+      return json(req, { ok: true }, 202);
     }
 
     if (method === "GET" && pathname.startsWith("/api/v2/")) {
-      return json({ ok: true, items: [], nextCursor: null });
+      return json(req, { ok: true, items: [], nextCursor: null });
     }
 
-    return json({ error: "Not found", path: pathname }, 404);
+    return json(req, { error: "Not found", path: pathname }, 404);
   },
 });
 
 console.log(
-  `Phantasy OpenBot OSS server listening on http://${server.hostname}:${server.port}`,
+  `Phantasy OpenBot OSS server (${store.driver}, multiUser=${isMultiUserMode()}) listening on http://${server.hostname}:${server.port}`,
 );

@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: phantasy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-phantasy_change_me}
+      POSTGRES_DB: phantasy
+    volumes:
+      - phantasy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phantasy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PHANTASY_MULTI_USER: "true"
+      DATABASE_URL: postgres://phantasy:${POSTGRES_PASSWORD:-phantasy_change_me}@postgres:5432/phantasy
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://gateway.phantasy.bot/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://my.phantasy.bot,http://localhost:3010}
+    ports:
+      - "3001:3001"
+
+volumes:
+  phantasy_pgdata:
