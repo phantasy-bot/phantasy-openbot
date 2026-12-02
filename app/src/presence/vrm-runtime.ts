@@ -107,13 +107,13 @@ export async function mountVRM(
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
   const height = Math.max(size.y, 1);
-  // Frame upper-body / portrait view like Animates.ai
+  // Full-body framing like Animates.ai (shows head to shoes with breathing room)
   camera.position.set(
     center.x,
-    center.y + height * 0.22,
-    center.z + height * 1.15,
+    center.y + height * 0.04,
+    center.z + height * 2.05,
   );
-  camera.lookAt(center.x, center.y + height * 0.24, center.z);
+  camera.lookAt(center.x, center.y + height * 0.02, center.z);
 
   const resize = () => {
     const width = Math.max(1, host.clientWidth || 320);

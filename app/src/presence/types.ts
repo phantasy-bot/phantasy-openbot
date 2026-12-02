@@ -8,6 +8,8 @@ export type PresenceExpression =
 
 export type PresenceOutfit = "tubetop" | "tshirt";
 
+export type PresenceViewMode = "workspace" | "scene" | "overlay" | "portrait";
+
 export type VRMState = {
   talking: boolean;
   blink: boolean;
@@ -16,22 +18,45 @@ export type VRMState = {
 };
 
 export type PresenceConfig = {
+  companionName: string;
   renderer: PresenceRenderer;
   vrmUrl: string | null;
   vrmName: string | null;
   outfit: PresenceOutfit;
+  viewMode: PresenceViewMode;
   voiceEnabled: boolean;
+  micEnabled: boolean;
   stageVisible: boolean;
+  ttsEndpoint: string;
+  pushToTalkKey: string;
+  streakDays: number;
+  firstMetDate: string;
 };
 
+const TODAY_ISO = () => new Date().toISOString().slice(0, 10);
+
 export const DEFAULT_PRESENCE_CONFIG: PresenceConfig = {
+  companionName: "Rally",
   renderer: "pngtuber",
   vrmUrl: null,
   vrmName: null,
   outfit: "tubetop",
+  viewMode: "workspace",
   voiceEnabled: false,
+  micEnabled: false,
   stageVisible: true,
+  ttsEndpoint: "",
+  pushToTalkKey: "Right ⌘",
+  streakDays: 1,
+  firstMetDate: TODAY_ISO(),
 };
+
+export function daysTogether(firstMetDate: string): number {
+  const start = Date.parse(firstMetDate);
+  if (Number.isNaN(start)) return 0;
+  const diff = Date.now() - start;
+  return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+}
 
 export function mapAgentStatusToExpression(input: {
   isRunning: boolean;

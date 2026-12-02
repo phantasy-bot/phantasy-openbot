@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  daysTogether,
   mapAgentStatusToExpression,
   resolvePngtuberFrame,
 } from "../src/presence/types";
@@ -47,5 +48,11 @@ describe("phantasy vtuber presence", () => {
         lipSyncFrame: 0,
       }),
     ).toBe("/presence/rally/frames/rally-tubetop-eyes-open-mouth-open.png");
+  });
+
+  test("calculates days together safely", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    expect(daysTogether(today)).toBe(0);
+    expect(daysTogether("invalid-date")).toBe(0);
   });
 });
