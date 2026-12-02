@@ -43,6 +43,56 @@ const DEFAULT_DEPLOYMENT = {
   extensionApi: 1,
 };
 
+function formatBot(row: Record<string, unknown>) {
+  return {
+    id: String(row.id ?? "default"),
+    name: String(row.name ?? "Rally"),
+    title: "Phantasy Companion",
+    roleDescription: String(
+      row.description ?? "Your Phantasy AI companion with live VTuber presence.",
+    ),
+    avatarSeed: String(row.id ?? "rally"),
+    visibility: "organization",
+    hidden: false,
+    pinned: true,
+    systemOwned: true,
+    packageBotId: String(row.id ?? "default"),
+    endpoint: null,
+    hasAuth: false,
+    hasCallbackToken: false,
+    isolated: false,
+    builtIn: true,
+    runsOnOpenBotModel: true,
+    keyFromOpenBot: false,
+    framework: "Phantasy",
+    canManage: true,
+    mine: true,
+    assignedToMe: true,
+  };
+}
+
+function formatConversation(row: Record<string, unknown>) {
+  const id = String(row.id ?? "general");
+  return {
+    id,
+    name: String(row.title ?? "Chat with Rally"),
+    botIds: [String(row.bot_id ?? "default")],
+    threadId: id,
+    active: true,
+    lastMessageAt: null,
+    summary: null,
+    opening: null,
+    lastMessage: null,
+    lastMessageBotId: null,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    pinned: false,
+    lastReadAt: null,
+    canRename: true,
+    task: false,
+    work: [],
+  };
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -110,7 +160,6 @@ const server = Bun.serve({
       });
     }
 
-    // Account deletion status
     if (
       method === "GET" &&
       pathname === "/api/v2/people/me/account-deletion"
@@ -131,11 +180,12 @@ const server = Bun.serve({
           },
         ],
         canCreate: false,
+        nextCursor: null,
       });
     }
 
     if (method === "GET" && pathname === "/api/v2/people/me/invitations") {
-      return json({ invitations: [] });
+      return json({ invitations: [], nextCursor: null });
     }
 
     // Preferences (persisted in SQLite, defaults to skin: "phantasy")
@@ -156,14 +206,24 @@ const server = Bun.serve({
       }
     }
 
-    // AI connection check
+    // AI connections
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/ai-connection$/.test(pathname)
+      /^\/api\/v2\/organizations\/[^/]+\/ai-connections?$/.test(pathname)
     ) {
       return json({
-        connected: true,
-        provider: process.env.OPENAI_BASE_URL ? "gateway" : "openai",
+        connections: [
+          {
+            id: "default",
+            provider: process.env.OPENAI_BASE_URL ? "gateway" : "openai",
+            label: process.env.OPENAI_BASE_URL
+              ? "Phantasy Gateway"
+              : "OpenAI Compatible",
+            status: "connected",
+          },
+        ],
+        nextCursor: null,
+        signIns: [],
       });
     }
 
@@ -172,36 +232,75 @@ const server = Bun.serve({
       method === "GET" &&
       /^\/api\/v2\/organizations\/[^/]+\/bots$/.test(pathname)
     ) {
-      return json({ bots: listBots("default") });
+      const rows = listBots("default") as Record<string, unknown>[];
+      return json({
+        bots: rows.map(formatBot),
+        nextCursor: null,
+      });
     }
 
-    // Channels / conversations
+    // Conversations
+    if (/^\/api\/v2\/organizations\/[^/]+\/conversations$/.test(pathname)) {
+      if (method === "GET") {
+        const rows = listChannels("default") as Record<string, unknown>[];
+        return json({
+          conversations: rows.map(formatConversation),
+          nextCursor: null,
+        });
+      }
+      if (method === "POST") {
+        const id = crypto.randomUUID();
+        return json({
+          conversation: formatConversation({
+            id,
+            bot_id: "default",
+            title: "New Chat",
+            created_at: new Date().toISOString(),
+          }),
+        });
+      }
+    }
+
+    const convMatch = pathname.match(
+      /^\/api\/v2\/organizations\/[^/]+\/conversations\/([^/]+)$/,
+    );
+    if (convMatch && method === "GET") {
+      return json({
+        conversation: formatConversation({
+          id: convMatch[1],
+          bot_id: "default",
+          title: "Chat with Rally",
+          created_at: new Date().toISOString(),
+        }),
+      });
+    }
+
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/channels$/.test(pathname)
+      /^\/api\/v2\/organizations\/[^/]+\/conversations\/[^/]+\/messages$/.test(
+        pathname,
+      )
     ) {
-      return json({ channels: listChannels("default") });
+      return json({ messages: [], nextCursor: null });
     }
 
-    // Generic list endpoints so all OpenBot tabs load cleanly
+    // Generic list endpoints
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/(connections|approvals|artifacts|routines|skills|memories|plugins|teams|members|invitations)$/.test(
+      /^\/api\/v2\/organizations\/[^/]+\/(connections|approvals|artifacts|routines|skills|memories|plugins|teams|members|invitations|models|attention)$/.test(
         pathname,
       )
     ) {
       const key = pathname.split("/").pop() ?? "items";
-      return json({ [key]: [], items: [] });
+      return json({ [key]: [], items: [], nextCursor: null });
     }
 
-    // App error telemetry sink
     if (method === "POST" && pathname === "/api/v2/app-errors") {
       return json({ ok: true }, 202);
     }
 
-    // Fallback for any other GET /api/v2/* route
     if (method === "GET" && pathname.startsWith("/api/v2/")) {
-      return json({ ok: true, items: [] });
+      return json({ ok: true, items: [], nextCursor: null });
     }
 
     return json({ error: "Not found", path: pathname }, 404);
