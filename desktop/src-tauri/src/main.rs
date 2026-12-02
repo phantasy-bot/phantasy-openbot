@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 mod desktop_about;
+mod desktop_companion;
 mod desktop_connected;
 mod desktop_connection;
 mod desktop_host_access;
@@ -114,6 +115,8 @@ struct Shell {
     dashboards: Dashboards,
     /// The OpenBot app page's sidebar row, and the app origins allowed to reach it.
     intelligence_bridge: intelligence_bridge::Bridge,
+    /// The floating transparent companion overlay window capability grants.
+    companion_bridge: desktop_companion::Bridge,
     /// The origins of the OpenBot app this shell verified it owns (`trust_owned_app`). Only a page
     /// from one of these is treated as OpenBot and gets the window's controls; any other page on
     /// a loopback port is someone else's.
@@ -9042,6 +9045,7 @@ fn trust_owned_app<R: tauri::Runtime>(app: &tauri::AppHandle<R>, address: &str) 
         allow_app_page(app, &url);
     }
     intelligence_bridge::allow(app, address);
+    desktop_companion::allow(app, address);
 }
 
 /// Lets `trust_owned_app` grant OpenBot's page its permissions before the page loads. Only for an
@@ -15114,6 +15118,7 @@ fn main() {
         )
         .plugin(tauri_plugin_notification::init())
         .plugin(intelligence_bridge::plugin())
+        .plugin(desktop_companion::plugin())
         .plugin(desktop_page::plugin())
         .plugin(outside_links_guard())
         .manage(Shell::default())
@@ -15443,6 +15448,7 @@ fn main() {
             fit_main_window_to_screen(app.handle());
             // Built by `generate_context!`, so the bridge plugin's permissions are compiled in.
             intelligence_bridge::enable(app.handle());
+            desktop_companion::enable(app.handle());
 
             // On its own thread: setup never waits on it, and a failure is logged.
             keep_recorder_host_installed();

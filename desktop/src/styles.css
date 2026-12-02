@@ -105,11 +105,10 @@
   --elevation-sm: var(--shadow-xs);
   --elevation-md: var(--shadow-sm);
 
-  /* Figtree covers Latin only: Cyrillic, Greek and other scripts fall to the system's face. */
-  --sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
-  /* Machine output only (technical details, commands): the system's own monospace. */
+  --sans: "Zed Sans", "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Machine output only (technical details, commands): Zed Mono with system fallbacks. */
   --mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Zed Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     monospace;
 
   --ink: var(--text-primary);

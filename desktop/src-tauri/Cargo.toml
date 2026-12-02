@@ -25,7 +25,7 @@ default = []
 shell-updater = []
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 # The app's folders for a run with no app around it (the uninstaller's stop), found as Tauri 2 finds
 # them: the `dirs` it already builds. See `headless_local_data_dir` in main.rs.
 dirs = "7"

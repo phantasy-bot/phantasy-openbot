@@ -2,6 +2,16 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_PRESENCE_CONFIG, type PresenceConfig } from "./types";
 
 const STORAGE_KEY = "phantasy:presence-config:v1";
+const BROADCAST_NAME = "phantasy:presence-sync";
+
+function getSyncChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === "undefined") return null;
+  try {
+    return new BroadcastChannel(BROADCAST_NAME);
+  } catch {
+    return null;
+  }
+}
 
 function readStoredConfig(): PresenceConfig {
   if (typeof window === "undefined") return DEFAULT_PRESENCE_CONFIG;
@@ -38,6 +48,20 @@ function emit() {
   }
 }
 
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEY) {
+      currentConfig = readStoredConfig();
+      emit();
+    }
+  });
+  const ch = getSyncChannel();
+  ch?.addEventListener("message", () => {
+    currentConfig = readStoredConfig();
+    emit();
+  });
+}
+
 export function updatePresenceConfig(
   patch:
     | Partial<PresenceConfig>
@@ -50,6 +74,9 @@ export function updatePresenceConfig(
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(currentConfig));
+      const ch = getSyncChannel();
+      ch?.postMessage({ updated: true });
+      ch?.close();
     } catch {
       // Ignore storage quota / privacy mode errors.
     }

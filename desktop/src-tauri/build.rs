@@ -112,6 +112,14 @@ fn main() {
                     "onepassword_available",
                     "onepassword_fill",
                 ]),
+            )
+            .plugin(
+                "phantasy-companion",
+                tauri_build::InlinedPlugin::new().commands(&[
+                    "open_companion",
+                    "close_companion",
+                    "companion_open",
+                ]),
             ),
     )
     .expect("the Tauri build failed")

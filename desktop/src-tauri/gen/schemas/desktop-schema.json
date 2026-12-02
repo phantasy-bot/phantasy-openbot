@@ -3519,6 +3519,42 @@
           "markdownDescription": "Denies the reveal_item_in_dir command without any pre-configured scope."
         },
         {
+          "description": "Enables the close_companion command without any pre-configured scope.",
+          "type": "string",
+          "const": "phantasy-companion:allow-close-companion",
+          "markdownDescription": "Enables the close_companion command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "phantasy-companion:allow-companion-open",
+          "markdownDescription": "Enables the companion_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_companion command without any pre-configured scope.",
+          "type": "string",
+          "const": "phantasy-companion:allow-open-companion",
+          "markdownDescription": "Enables the open_companion command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the close_companion command without any pre-configured scope.",
+          "type": "string",
+          "const": "phantasy-companion:deny-close-companion",
+          "markdownDescription": "Denies the close_companion command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "phantasy-companion:deny-companion-open",
+          "markdownDescription": "Denies the companion_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_companion command without any pre-configured scope.",
+          "type": "string",
+          "const": "phantasy-companion:deny-open-companion",
+          "markdownDescription": "Denies the open_companion command without any pre-configured scope."
+        },
+        {
           "description": "This permission set configures which\nshell functionality is exposed by default.\n\n#### Granted Permissions\n\nIt allows to use the `open` functionality with a reasonable\nscope pre-configured. It will allow opening `http(s)://`,\n`tel:` and `mailto:` links.\n\n#### This default permission set includes:\n\n- `allow-open`",
           "type": "string",
           "const": "shell:default",

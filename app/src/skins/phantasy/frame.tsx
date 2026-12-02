@@ -11,6 +11,13 @@ import { cn } from "@/lib/utils";
 import { CompanionMenu } from "@/presence/CompanionMenu";
 import { CompanionPreferencesModal } from "@/presence/CompanionPreferencesModal";
 import { CompanionsSidebar } from "@/presence/CompanionsSidebar";
+import {
+  closeFloatingCompanion,
+  isFloatingCompanionOpen,
+  isTauriDesktop,
+  openFloatingCompanion,
+  subscribeFloatingCompanion,
+} from "@/presence/desktop-bridge";
 import { DiaryModal } from "@/presence/DiaryModal";
 import { FloatingAskBar } from "@/presence/FloatingAskBar";
 import { PresenceStage } from "@/presence/PresenceStage";
@@ -32,8 +39,15 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [diaryOpen, setDiaryOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [floatingOutside, setFloatingOutside] = useState(false);
   const askInputRef = useRef<HTMLInputElement | null>(null);
   const vrmInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    void isFloatingCompanionOpen().then(setFloatingOutside);
+    return subscribeFloatingCompanion(setFloatingOutside);
+  }, []);
 
   // Keyboard shortcuts for view modes: Ctrl+Shift+1..4
   useEffect(() => {
@@ -143,6 +157,22 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
     );
   }
 
+  const toggleFloatOutside = () => {
+    if (isTauriDesktop()) {
+      if (floatingOutside) {
+        void closeFloatingCompanion().then(setFloatingOutside);
+      } else {
+        void openFloatingCompanion().then(setFloatingOutside);
+      }
+    } else {
+      updatePresenceConfig((prev) => ({
+        ...prev,
+        stageVisible: true,
+        viewMode: prev.viewMode === "overlay" ? "workspace" : "overlay",
+      }));
+    }
+  };
+
   return (
     <div
       className="relative flex h-svh flex-col overflow-hidden bg-background text-foreground"
@@ -158,104 +188,42 @@ export function PhantasyFrame({ children }: { children: ReactNode }) {
       <UpdateBanner />
       <SelfHostBanner />
 
-      {/* Minimalist top bar */}
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border/70 px-4">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/"
-            className="text-sm font-semibold tracking-tight text-foreground"
-          >
-            Phantasy
-          </Link>
-          <nav className="flex items-center gap-1 text-xs">
-            <Link
-              to="/"
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                pathname === "/"
-                  ? "bg-muted font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Chat
-            </Link>
-            <Link
-              to="/bots"
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                pathname.startsWith("/bots")
-                  ? "bg-muted font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Bots
-            </Link>
-            <Link
-              to="/connections"
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                pathname.startsWith("/connections")
-                  ? "bg-muted font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              MCP
-            </Link>
-            <Link
-              to="/settings"
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                pathname.startsWith("/settings")
-                  ? "bg-muted font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Settings
-            </Link>
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setDiaryOpen(true)}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            Diary
-          </button>
-          <button
-            type="button"
-            onClick={() => setPrefsOpen(true)}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            Companion
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updatePresenceConfig((prev) => ({
-                ...prev,
-                stageVisible: !prev.stageVisible,
-              }))
-            }
-            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
-          >
-            {config.stageVisible ? "Hide Avatar" : "Show Avatar"}
-          </button>
-        </div>
-      </header>
-
-      {/* Left Companions Sidebar + Workspace + Docked (right column) or Floating Overlay Stage */}
+      {/* Headerless 3-column GrokBot-style Workspace: Left Sidebar + Center Chat + Right Companion Stage */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {config.viewMode === "workspace" && <CompanionsSidebar />}
+        {config.viewMode === "workspace" && (
+          <CompanionsSidebar
+            floatingOutside={floatingOutside}
+            onToggleFloat={toggleFloatOutside}
+            onOpenPreferences={() => setPrefsOpen(true)}
+          />
+        )}
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {children}
         </main>
 
-        {config.stageVisible && config.viewMode === "workspace" && (
-          <aside className="relative hidden w-72 shrink-0 p-3 md:flex lg:w-80">
+        {!floatingOutside && config.stageVisible && config.viewMode === "workspace" && (
+          <aside className="group/stage relative hidden w-72 shrink-0 flex-col border-l border-border/40 bg-background/40 p-3 md:flex lg:w-80">
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1 opacity-0 transition-opacity group-hover/stage:opacity-100">
+              <button
+                type="button"
+                onClick={toggleFloatOutside}
+                className="rounded-full border border-border/60 bg-card/80 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-md hover:bg-muted"
+                title="Float companion outside app with transparent background"
+              >
+                Float
+              </button>
+              <button
+                type="button"
+                onClick={() => updatePresenceConfig({ stageVisible: false })}
+                className="rounded-full border border-border/60 bg-card/80 px-2 py-1 text-[11px] text-muted-foreground backdrop-blur-md hover:bg-muted hover:text-foreground"
+                title="Hide companion panel"
+              >
+                Hide
+              </button>
+            </div>
             <PresenceStage
+              minimal
               fileInputRef={vrmInputRef}
               onAvatarClick={() => setMenuOpen((o) => !o)}
               className="w-full"

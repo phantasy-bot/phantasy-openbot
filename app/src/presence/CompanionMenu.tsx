@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import { isTauriDesktop, openFloatingCompanion } from "./desktop-bridge";
 import { updatePresenceConfig, usePresenceConfig } from "./store";
 import type { PresenceViewMode } from "./types";
 
@@ -177,6 +178,19 @@ export function CompanionMenu({
             <span className="text-[10px] text-zinc-400">{mode.shortcut}</span>
           </button>
         ))}
+        {isTauriDesktop() && (
+          <button
+            type="button"
+            onClick={() => {
+              void openFloatingCompanion();
+              onClose();
+            }}
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-zinc-200 transition-colors hover:bg-white/10"
+          >
+            <span>Float Outside App</span>
+            <span className="text-[10px] text-lime-300">Desktop</span>
+          </button>
+        )}
       </div>
 
       <div className="my-1.5 border-t border-white/10" />

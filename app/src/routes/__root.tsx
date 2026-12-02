@@ -11,8 +11,8 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useDesktopOpenRequests } from "@/lib/desktop/open-requests";
 import { useServiceWorkerOpenRequests } from "@/lib/web-push/open-requests";
+import { FloatingCompanionOverlay } from "@/presence/FloatingCompanionOverlay";
 import type { RouterContext } from "../router-context";
-import "@fontsource-variable/figtree/wght.css";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,
@@ -121,12 +121,30 @@ export function useUnclaimedDropGuard() {
   }, []);
 }
 
+function isCompanionOverlayWindow(): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("companion") === "overlay";
+}
+
 function RootComponent() {
   useUnclaimedDropGuard();
   // OpenBot Desktop opens a notice's page here, as a route change. See `lib/desktop/open-requests.ts`.
   useDesktopOpenRequests();
   // And a click on a push notification, sent by the service worker. See `lib/web-push/open-requests.ts`.
   useServiceWorkerOpenRequests();
+
+  if (isCompanionOverlayWindow()) {
+    return (
+      <div className="min-h-dvh w-full bg-transparent antialiased">
+        <ThemeProvider>
+          <TooltipProvider>
+            <FloatingCompanionOverlay />
+          </TooltipProvider>
+        </ThemeProvider>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh w-full antialiased">
       <ThemeProvider>
