@@ -421,15 +421,30 @@ const server = Bun.serve({
       return json(req, { messages: [], nextCursor: null });
     }
 
+    // Identity providers & linked accounts (for /settings)
+    if (
+      method === "GET" &&
+      /^\/api\/v2\/organizations\/[^/]+\/(identity-providers|linked-account-providers)$/.test(
+        pathname,
+      )
+    ) {
+      return json(req, { providers: [], required: false, nextCursor: null });
+    }
+
     // Generic list endpoints
     if (
       method === "GET" &&
-      /^\/api\/v2\/organizations\/[^/]+\/(connections|approvals|artifacts|routines|skills|memories|plugins|teams|members|invitations|models|attention)$/.test(
+      /^\/api\/v2\/organizations\/[^/]+\/(connections|approvals|artifacts|routines|skills|memories|plugins|teams|members|invitations|models|attention|credentials|api-keys|sessions|linked-accounts|saved-logins)$/.test(
         pathname,
       )
     ) {
       const key = pathname.split("/").pop() ?? "items";
-      return json(req, { [key]: [], items: [], nextCursor: null });
+      return json(req, {
+        [key]: [],
+        providers: [],
+        items: [],
+        nextCursor: null,
+      });
     }
 
     if (method === "POST" && pathname === "/api/v2/app-errors") {
@@ -437,7 +452,12 @@ const server = Bun.serve({
     }
 
     if (method === "GET" && pathname.startsWith("/api/v2/")) {
-      return json(req, { ok: true, items: [], nextCursor: null });
+      return json(req, {
+        ok: true,
+        providers: [],
+        items: [],
+        nextCursor: null,
+      });
     }
 
     return json(req, { error: "Not found", path: pathname }, 404);
