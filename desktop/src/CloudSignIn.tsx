@@ -9,14 +9,14 @@ import { UpdateOpenBot } from "./UpdateOpenBot";
  * challenges a caller. This app connects to it, checks it, posts its sign-in code to it and calls
  * its API there. It is the same OpenBot as {@link OPENBOT_CLOUD_WEB_URL}.
  */
-export const OPENBOT_CLOUD_URL = "https://api.open.bot";
+export const OPENBOT_CLOUD_URL = "https://api.phantasy.bot";
 
 /**
- * OpenBot Cloud's address for people: where the web app is, behind an edge that challenges bots.
+ * Phantasy Cloud's address for people: where the web app is, behind an edge that challenges bots.
  * What a person reads and opens in their browser. The sign-in page the browser is sent to is there
- * too, because OpenBot Cloud's own sign-in metadata says so.
+ * too, because Phantasy Cloud's own sign-in metadata says so.
  */
-export const OPENBOT_CLOUD_WEB_URL = "https://my.open.bot";
+export const OPENBOT_CLOUD_WEB_URL = "https://my.phantasy.bot";
 
 /**
  * Whether this build offers OpenBot Cloud on the first screen. Off unless the build sets
